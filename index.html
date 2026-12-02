@@ -155,7 +155,18 @@ input{font:16px Nunito,sans-serif;padding:8px 10px;border:1px solid var(--ln);bo
 .standings{display:grid;gap:6px;margin:14px 0 0;text-align:left}
 .standings div{display:flex;justify-content:space-between;background:var(--pan2);border-radius:10px;padding:8px 12px;font-weight:800}
 .rulesBox{text-align:left}
-.rulesBox ol{padding-left:20px;margin:0}
+.rulesBox ol{padding-left:20px;margin:10px 0 0}
+.rslide{display:grid;gap:10px;text-align:center}
+.rslide svg{width:100%;height:auto;background:#fff;border-radius:12px;display:block}
+.rslide h4{margin:4px 0 0;font:400 24px/1.1 "Racing Sans One",sans-serif;color:var(--acc)}
+.rslide p{margin:0;color:var(--tx);font-size:16px}
+.rslide .try{font-size:14px;color:var(--tx2)}
+.rnav{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;margin-top:14px}
+.rdots{display:flex;gap:6px;justify-content:center}
+.rdots i{width:9px;height:9px;border-radius:50%;background:var(--ln)}
+.rdots i.on{background:var(--acc)}
+.rall{margin-top:14px;color:var(--tx2);font-size:14px}
+.rall summary{cursor:pointer}
 .rulesBox li{margin-bottom:8px}
 @keyframes draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
 .new{stroke-dasharray:1;animation:draw .6s ease-out}
@@ -174,7 +185,7 @@ input{font:16px Nunito,sans-serif;padding:8px 10px;border:1px solid var(--ln);bo
       <button id="hOnline" class="big">Course en ligne <small id="hOnlineS"></small></button>
       <button id="hLocal">Deux pilotes, un écran <small id="hLocalS"></small></button>
       <button id="hShare" hidden>Inviter l'autre pilote <small id="hShareS">envoyer le lien</small></button>
-      <button id="hRules">Comment jouer <small>6 règles</small></button>
+      <button id="hRules">Comment jouer <small>en images</small></button>
     </nav>
     <p class="note" id="hNote"></p>
   </div>
@@ -205,6 +216,7 @@ input{font:16px Nunito,sans-serif;padding:8px 10px;border:1px solid var(--ln);bo
       <button class="tool" id="zoom" aria-pressed="false" title="Zoom sur ma voiture"><span>Zoom </span>🔍</button>
       <button class="tool" id="replay" title="Revoir la course"><span>Revoir </span>▶</button>
       <button class="tool" id="chatJump" title="Messages">💬<b class="badge" id="unread" hidden></b></button>
+      <button class="tool" id="sound" title="Son" aria-pressed="true"></button>
       <button class="tool" id="gRules" title="Règles">?</button>
     </div>
   </header>
@@ -256,6 +268,9 @@ input{font:16px Nunito,sans-serif;padding:8px 10px;border:1px solid var(--ln);bo
 <div class="over" id="rulesBox" hidden>
   <div class="box rulesBox">
     <h2>Comment jouer</h2>
+    <div class="rslide" id="rSlide"></div>
+    <div class="rnav"><button class="btn ghost" id="rPrev">‹ Avant</button><div class="rdots" id="rDots"></div><button class="btn yel" id="rNext">Suivant ›</button></div>
+    <details class="rall"><summary>Toutes les règles en texte</summary>
     <ol>
       <li>Les deux pilotes choisissent leur coup en même temps, chacun sur son téléphone. Les coups restent cachés jusqu'à ce que les deux aient validé, puis on découvre les deux traits ensemble.</li>
       <li>Au premier coup, on avance d'un seul carreau, dans la direction qu'on veut.</li>
@@ -263,8 +278,8 @@ input{font:16px Nunito,sans-serif;padding:8px 10px;border:1px solid var(--ln);bo
       <li>Le trait doit rester sur la piste. Si aucun point n'est possible, c'est la sortie de piste : on passe autant de tours que sa vitesse, puis on repart à l'arrêt. Tomber dans le ravin coûte 3 tours de plus.</li>
       <li>Pièges : l'huile empêche de tourner au coup suivant, le sable divise la vitesse par deux. Attention aux passages étroits et aux tunnels.</li>
       <li>Le premier à faire le tour et repasser la ligne gagne. Grand Prix : quatre circuits à la suite, 3 points pour le vainqueur d'une étape, 1 point pour l'autre, 2 chacun en cas d'égalité.</li>
-    </ol>
-    <div class="acts"><button class="btn yel" id="rClose">C'est parti</button></div>
+    </ol></details>
+    <div class="acts"><button class="link" id="rClose" style="justify-self:center">Fermer</button></div>
   </div>
 </div>
 
@@ -432,6 +447,39 @@ function ping(kind){
   try{if(!actx)return;const notes=kind==='msg'?[880]:[523,784];notes.forEach((fq,i)=>{const o=actx.createOscillator(),g=actx.createGain(),t=actx.currentTime+i*.12;
     o.frequency.value=fq;o.type='triangle';g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.15,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+.25);o.connect(g).connect(actx.destination);o.start(t);o.stop(t+.3)})}catch(e){}
 }
+// Moteurs (le son monte avec la vitesse), sortie de piste, sable, huile, victoire
+const SFX={on:store.get('cac-sound')!=='off',eng:null};
+function engStart(){
+  if(!SFX.on||!actx||SFX.eng)return;
+  try{SFX.eng=[0,1].map(i=>{const o=actx.createOscillator(),o2=actx.createOscillator(),fl=actx.createBiquadFilter(),g=actx.createGain();
+    o.type='sawtooth';o2.type='square';o.frequency.value=45;o2.frequency.value=22;fl.type='lowpass';fl.frequency.value=500;g.gain.value=0;
+    o.connect(fl);o2.connect(fl);fl.connect(g).connect(actx.destination);o.start();o2.start();return{o,o2,fl,g}})}catch(e){SFX.eng=null}
+}
+function engSet(i,v){
+  const e=SFX.eng&&SFX.eng[i];if(!e)return;const t=actx.currentTime,hz=42+i*6+Math.min(v,10)*17;
+  e.o.frequency.setTargetAtTime(hz,t,.06);e.o2.frequency.setTargetAtTime(hz/2,t,.06);e.fl.frequency.setTargetAtTime(350+Math.min(v,10)*140,t,.06);
+  e.g.gain.setTargetAtTime(v>.05?.045:.012,t,.08);
+}
+function engStop(){if(!SFX.eng)return;const t=actx.currentTime;SFX.eng.forEach(e=>{e.g.gain.setTargetAtTime(0,t,.12);e.o.stop(t+.8);e.o2.stop(t+.8)});SFX.eng=null}
+function noise(dur,type,freq,vol,t0){
+  const t=t0||actx.currentTime,len=Math.floor(actx.sampleRate*dur),buf=actx.createBuffer(1,len,actx.sampleRate),d=buf.getChannelData(0);
+  for(let i=0;i<len;i++)d[i]=Math.random()*2-1;
+  const src=actx.createBufferSource(),fl=actx.createBiquadFilter(),g=actx.createGain();src.buffer=buf;fl.type=type;fl.frequency.value=freq;
+  g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+dur);src.connect(fl).connect(g).connect(actx.destination);src.start(t);src.stop(t+dur);
+}
+function tone(type,f1,f2,dur,vol,t0){
+  const t=t0||actx.currentTime,o=actx.createOscillator(),g=actx.createGain();o.type=type;o.frequency.setValueAtTime(f1,t);o.frequency.exponentialRampToValueAtTime(f2,t+dur);
+  g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(g).connect(actx.destination);o.start(t);o.stop(t+dur+.05);
+}
+function sfx(kind){
+  if(!SFX.on||!actx)return;
+  try{
+    if(kind==='crash'){noise(.7,'lowpass',900,.5);tone('sine',110,38,.45,.5);noise(.25,'highpass',3000,.15,actx.currentTime+.08);try{navigator.vibrate&&navigator.vibrate([80,40,120])}catch(e){}}
+    else if(kind==='sable')noise(1.1,'bandpass',1800,.22);
+    else if(kind==='huile'){tone('sine',1500,850,.7,.09);tone('sine',1580,900,.7,.06)}
+    else if(kind==='win')[523,659,784,1047].forEach((fq,i)=>tone('triangle',fq,fq,.35,.15,actx.currentTime+i*.14));
+  }catch(e){}
+}
 // Qui doit choisir sur cet appareil maintenant ?
 function chooser(st){
   if(st.over)return -1;
@@ -479,25 +527,53 @@ function carSVG(i){
 }
 function pathPts(p){return p.path.split(';').map(q=>q.split(',').map(Number))}
 // position d'une voiture à l'instant t (en tours, fractionnaire) le long de son tracé
+// Courbe de Catmull-Rom passant par tous les points : virages arrondis, et comme chaque coup dure
+// le même temps, la voiture va plus vite sur les longs traits (accélérations et freinages visibles).
+function crPt(pts,k,f){
+  const n=pts.length-1,P=j=>pts[Math.max(0,Math.min(n,j))],a=P(k-1),b=P(k),c2=P(k+1),d=P(k+2);
+  // pas d'arrondi autour d'un arrêt (sortie de piste, tour passé) : la voiture freine net
+  const still=(u,v)=>u[0]===v[0]&&u[1]===v[1];
+  const A=still(a,b)?b:a,D=still(c2,d)?c2:d,f2=f*f,f3=f2*f;
+  const h=i=>.5*((2*b[i])+(-A[i]+c2[i])*f+(2*A[i]-5*b[i]+4*c2[i]-D[i])*f2+(-A[i]+3*b[i]-3*c2[i]+D[i])*f3);
+  return[h(0),h(1)];
+}
 function carAt(c,pts,t){
   const n=pts.length-1;t=Math.max(0,Math.min(n,t));
-  const k=Math.min(Math.floor(t),Math.max(0,n-1)),f=n?t-k:0,a=pts[k],b=pts[Math.min(k+1,n)];
-  const e=f<.5?2*f*f:1-2*(1-f)*(1-f);
-  const x=a[0]+(b[0]-a[0])*e,y=a[1]+(b[1]-a[1])*e;
+  const k=Math.min(Math.floor(t),Math.max(0,n-1)),f=n?t-k:0;
+  const [x,y]=n?crPt(pts,k,f):pts[0];
   let ang=null;
+  if(n){const e=.04,q0=crPt(pts,k,Math.max(0,f-e)),q1=crPt(pts,k,Math.min(1,f+e));if(Math.hypot(q1[0]-q0[0],q1[1]-q0[1])>1e-3)ang=Math.atan2(q1[1]-q0[1],q1[0]-q0[0])}
   for(let j=Math.min(k+1,n);j>0&&ang===null;j--){const u=pts[j],v=pts[j-1];if(u[0]!==v[0]||u[1]!==v[1])ang=Math.atan2(u[1]-v[1],u[0]-v[0])}
   if(ang===null){const g=c.segs[0];ang=Math.atan2(g.b[1]-g.a[1],g.b[0]-g.a[0])}
   return{x,y,ang:ang*180/Math.PI};
 }
 function placeCars(st,t){
-  const c=CIRCUITS[st.circuit];
-  st.players.forEach((p,i)=>{const el=document.getElementById('car'+i);if(!el)return;const q=carAt(c,pathPts(p),t);el.setAttribute('transform','translate('+q.x+' '+q.y+') rotate('+q.ang+')')});
+  const c=CIRCUITS[st.circuit],out=[];
+  st.players.forEach((p,i)=>{const q=carAt(c,pathPts(p),t);out.push(q);const el=document.getElementById('car'+i);if(el)el.setAttribute('transform','translate('+q.x+' '+q.y+') rotate('+q.ang+')')});
+  return out;
+}
+// Ce qui arrive à un pilote au coup k : sortie de piste, sable, huile
+function stepEvent(c,pts,k){
+  const a=pts[k],b=pts[k-1],z=pts[k-2];if(!a||!b)return'';
+  if(a[0]===b[0]&&a[1]===b[1])return z&&(b[0]!==z[0]||b[1]!==z[1])?'crash':'';
+  if(inHaz(c,a[0],a[1],'huile'))return'huile';
+  if(inHaz(c,a[0],a[1],'sable'))return'sable';
+  return'';
 }
 function animate(st,from,to,ms){
   if(shown.anim)cancelAnimationFrame(shown.anim);
-  if(matchMedia('(prefers-reduced-motion: reduce)').matches){placeCars(st,to);return}
-  const t0=performance.now();
-  const step=now=>{const f=Math.min(1,(now-t0)/ms);placeCars(st,from+(to-from)*f);shown.anim=f<1?requestAnimationFrame(step):null;if(f>=1)afterReplay()};
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches){placeCars(st,to);afterReplay();return}
+  const c=CIRCUITS[st.circuit],P=st.players.map(pathPts),t0=performance.now();
+  let last=t0,lastT=from,prev=placeCars(st,from);
+  engStart();
+  const step=now=>{
+    const f=Math.min(1,(now-t0)/ms),t=from+(to-from)*f,q=placeCars(st,t),dt=Math.max(1,now-last)/ms*(to-from);
+    q.forEach((p,i)=>engSet(i,Math.hypot(p.x-prev[i].x,p.y-prev[i].y)/dt));
+    for(let k=Math.floor(lastT)+1;k<=Math.floor(t+1e-9);k++)P.forEach(pts=>{const ev=stepEvent(c,pts,k);if(ev)sfx(ev)});
+    prev=q;last=now;lastT=t;
+    shown.anim=f<1?requestAnimationFrame(step):null;
+    if(f>=1){engStop();afterReplay()}
+  };
   shown.anim=requestAnimationFrame(step);
 }
 let replaying=false;
@@ -622,6 +698,8 @@ const ICON={
   car:'<svg viewBox="-1.1 -.7 2.2 1.4" width="26" height="18" style="vertical-align:middle">'+'<path d="M-.7-.3Q-.2-.36.45-.24Q.78-.12.8 0Q.78.12.45.24Q-.2.36-.7.3Z" fill="currentColor"/><rect x="-.55" y="-.46" width=".34" height=".16" fill="currentColor"/><rect x="-.55" y=".3" width=".34" height=".16" fill="currentColor"/><rect x=".28" y="-.44" width=".3" height=".14" fill="currentColor"/><rect x=".28" y=".3" width=".3" height=".14" fill="currentColor"/></svg>',
   zoom:'<svg viewBox="0 0 24 24" width="18" height="18" style="vertical-align:middle" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="10" cy="10" r="6"/><path d="M15 15l5 5M10 7v6M7 10h6"/></svg>',
   play:'<svg viewBox="0 0 24 24" width="16" height="16" style="vertical-align:middle"><path d="M7 4l13 8-13 8Z" fill="currentColor"/></svg>',
+  snd:'<svg viewBox="0 0 24 24" width="18" height="18" style="vertical-align:middle" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4Z" fill="currentColor"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/></svg>',
+  mute:'<svg viewBox="0 0 24 24" width="18" height="18" style="vertical-align:middle" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4Z" fill="currentColor"/><path d="M17 9l5 6M22 9l-5 6"/></svg>',
   chat:'<svg viewBox="0 0 24 24" width="18" height="18" style="vertical-align:middle" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M4 5h16v11H10l-5 4v-4H4Z"/></svg>'
 };
 $('vCar').innerHTML='<span>Vue </span>'+ICON.car;$('zoom').innerHTML='<span>Zoom </span>'+ICON.zoom;$('replay').innerHTML='<span>Revoir </span>'+ICON.play;$('chatJump').innerHTML=ICON.chat+'<b class="badge" id="unread" hidden></b>';
@@ -764,8 +842,8 @@ function render(){
   renderChat();
   // podium
   const pk=st.result+st.round,showP=st.over&&podiumClosed!==pk&&!replaying;
-  $('podium').hidden=!showP;
-  if(showP){
+  const wasHidden=$('podium').hidden;$('podium').hidden=!showP;
+  if(showP){if(wasHidden)sfx('win');
     const [a,b]=st.players,w=a.done&&b.done?(Math.abs(a.finT-b.finT)<1e-9?-1:(a.finT<b.finT?0:1)):(a.done?0:1);
     $('pTitle').textContent=w<0?'Égalité !':'Victoire de '+st.players[w].name;$('pTitle').style.color=w<0?'var(--acc)':'var(--p'+w+')';
     $('pText').textContent=st.result;
@@ -794,11 +872,65 @@ $('pNew').onclick=$('gNew').onclick=()=>{const st=cur();podiumClosed=st.result+s
 $('gMenu').onclick=()=>show('home');
 $('hOnline').onclick=()=>openMode('online');
 $('hLocal').onclick=()=>openMode('local');
-$('hRules').onclick=$('gRules').onclick=()=>{$('rulesBox').hidden=false};
+// Règles en images, avec un petit essai interactif
+const RG={W:16,H:9};
+function rGrid(W,H){let g='<rect width="'+W+'" height="'+H+'" fill="#fff"/>';for(let x=1;x<W;x++)g+='<line x1="'+x+'" y1="0" x2="'+x+'" y2="'+H+'" stroke="#d7e6f6" stroke-width=".05"/>';for(let y=1;y<H;y++)g+='<line x1="0" y1="'+y+'" x2="'+W+'" y2="'+y+'" stroke="#d7e6f6" stroke-width=".05"/>';return g}
+const rTrack='<rect x="0" y="1.5" width="16" height="6" fill="none"/><path d="M0 1.5H16M0 7.5H16" stroke="#1d2433" stroke-width=".08"/>';
+const rDot=(x,y,col,r)=>'<circle cx="'+x+'" cy="'+y+'" r="'+(r||.18)+'" fill="'+col+'"/>';
+const rRing=(x,y,col)=>'<circle cx="'+x+'" cy="'+y+'" r=".3" fill="#fff" stroke="'+col+'" stroke-width=".09"/>';
+const rCross=(x,y)=>'<path d="M'+(x-.2)+' '+(y-.2)+'l.4 .4m0 -.4l-.4 .4" stroke="#5b6577" stroke-width=".07"/>';
+const rLine=(a,b,col,dash)=>'<line x1="'+a[0]+'" y1="'+a[1]+'" x2="'+b[0]+'" y2="'+b[1]+'" stroke="'+col+'" stroke-width=".14" stroke-linecap="round"'+(dash?' stroke-dasharray=".3 .2" opacity=".7"':'')+'/>';
+const DEMO0=[[1,5],[2,5]];let demo={pts:DEMO0.slice()};
+function demoSVG(){
+  const p=demo.pts,a=p[p.length-1],b=p[p.length-2],vx=a[0]-b[0],vy=a[1]-b[1],cx=a[0]+vx,cy=a[1]+vy;let o=rGrid(16,9)+rTrack;
+  for(let i=1;i<p.length;i++)o+=rLine(p[i-1],p[i],'#ff4d5e');o+=p.map(q=>rDot(q[0],q[1],'#ff4d5e')).join('');
+  o+=rLine(a,[cx,cy],'#ff4d5e',true);let nOk=0;const sp=Math.max(Math.abs(vx),Math.abs(vy));
+  o+='<text x=".4" y="8.5" font-size=".6" fill="#5b6577" font-family="Patrick Hand,cursive">vitesse '+sp+' · pointillé = même élan · ✕ = hors piste</text>';
+  for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const x=cx+dx,y=cy+dy;if(x===a[0]&&y===a[1])continue;
+    const ok=y>=1.5&&y<=7.5&&x>=0&&x<=16&&Math.min(a[1],y)>=1.5&&Math.max(a[1],y)<=7.5;
+    if(ok)nOk++;o+=ok?rRing(x,y,'#ff4d5e')+'<circle data-d="'+x+','+y+'" cx="'+x+'" cy="'+y+'" r=".5" fill="transparent" style="cursor:pointer"/>':rCross(x,y)}
+  o+=rDot(a[0],a[1],'#ff4d5e',.36);
+  if(!nOk)o+='<rect x="3" y="3.3" width="10" height="2.4" rx=".3" fill="#d7263d"/><text x="8" y="4.85" font-size=".9" text-anchor="middle" fill="#fff" font-family="Patrick Hand,cursive">Trop vite : sortie de piste ! Touche ici</text><rect data-reset="1" x="3" y="3.3" width="10" height="2.4" fill="transparent" style="cursor:pointer"/>';
+  return o;
+}
+const RULES=[
+  {t:'Chacun son coup, en même temps',p:'Les deux pilotes choisissent leur point sans voir celui de l\'autre. Quand les deux ont validé, les deux traits apparaissent ensemble.',
+   s:()=>{let o='<rect width="16" height="9" fill="#fff"/>';[[2.5,'#ff4d5e'],[9.5,'#4d9dff']].forEach(([x,c])=>{o+='<rect x="'+x+'" y=".8" width="4" height="7.4" rx=".6" fill="#1a1d25"/><rect x="'+(x+.3)+'" y="1.4" width="3.4" height="5.6" rx=".2" fill="#fff"/>'+rDot(x+1.2,5.6,c,.3)+rLine([x+1.2,5.6],[x+2.6,3],c,true)+'<text x="'+(x+2)+'" y="3.4" font-size="1.2" text-anchor="middle" fill="'+c+'" font-family="Racing Sans One,sans-serif">?</text>'});return o+'<text x="8" y="4.9" font-size="1" text-anchor="middle" fill="#1d2433" font-family="Patrick Hand,cursive">+</text>'}},
+  {t:'Premier coup : un carreau',p:'Au départ, on avance d\'un seul carreau, dans la direction qu\'on veut : un des 8 points autour de la voiture.',
+   s:()=>{let o=rGrid(16,9)+rTrack;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)if(dx||dy)o+=rRing(8+dx,4.5+dy,'#ff4d5e');return o+rDot(8,4.5,'#ff4d5e',.36)}},
+  {t:'Ensuite, on garde son élan',p:'On reprend le même trait que le coup d\'avant, et on choisit ce point ou un des 8 autour : plus loin pour accélérer, plus près pour freiner, à côté pour tourner.',try:1,s:demoSVG},
+  {t:'Sortie de piste',p:'Si tous les points sortent de la piste, c\'est l\'accident : on passe autant de tours que sa vitesse, puis on repart à l\'arrêt. Il faut freiner avant les virages !',
+   s:()=>{let o=rGrid(16,9)+'<path d="M0 2H11Q14 2 14 5V9" fill="none" stroke="#1d2433" stroke-width=".08"/><path d="M0 7H9V9" fill="none" stroke="#1d2433" stroke-width=".08"/>';const pts=[[1,5],[4,5],[8,5]];
+     for(let i=1;i<pts.length;i++)o+=rLine(pts[i-1],pts[i],'#4d9dff');o+=pts.map(q=>rDot(q[0],q[1],'#4d9dff')).join('')+rLine([8,5],[12,5],'#4d9dff',true);
+     for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)o+=rCross(12+dx,5+dy);return o+rDot(8,5,'#4d9dff',.36)+'<text x="12" y="8.3" font-size=".8" text-anchor="middle" fill="#d7263d" font-family="Patrick Hand,cursive">trop vite : 4 tours sans jouer</text>'}},
+  {t:'Les pièges',p:'L\'huile fait glisser : impossible de tourner au coup suivant. Le sable freine : la vitesse est divisée par deux. Et attention au ravin des gorges : 3 tours de plus.',
+   s:()=>rGrid(16,9)+rTrack+'<circle cx="5" cy="4.5" r="1.6" fill="#1d2433" opacity=".25"/><circle cx="6" cy="5" r=".8" fill="#1d2433" opacity=".25"/><text x="5.3" y="4.8" font-size=".8" text-anchor="middle" fill="#1d2433" font-family="Patrick Hand,cursive">huile</text><circle cx="11" cy="4.5" r="1.7" fill="#f3dcae" stroke="#c9a76a" stroke-width=".06" stroke-dasharray=".2 .15"/><text x="11" y="4.8" font-size=".8" text-anchor="middle" fill="#1d2433" font-family="Patrick Hand,cursive">sable</text>'},
+  {t:'L\'arrivée',p:'Le premier qui fait le tour et recoupe la ligne gagne. Si les deux la passent au même tour, c\'est celui qui la coupe le plus tôt dans son trait.',
+   s:()=>{let o=rGrid(16,9)+rTrack;for(let k=0;k<12;k++)for(let j=0;j<2;j++)if((k+j)%2)o+='<rect x="'+(9+j*.5)+'" y="'+(1.5+k*.5)+'" width=".5" height=".5" fill="#1d2433"/>';
+     o+=rLine([5,3.5],[13,3.5],'#ff4d5e')+rDot(5,3.5,'#ff4d5e')+rDot(13,3.5,'#ff4d5e',.36)+rLine([7,5.5],[12,5.5],'#4d9dff')+rDot(7,5.5,'#4d9dff')+rDot(12,5.5,'#4d9dff',.36);return o+'<text x="13" y="2.8" font-size=".7" text-anchor="middle" fill="#ff4d5e" font-family="Patrick Hand,cursive">coupe la ligne en premier</text>'}}
+];
+let rIdx=0;
+function renderRules(){
+  const R=RULES[rIdx];
+  $('rSlide').innerHTML='<svg viewBox="0 0 16 9">'+R.s()+'</svg><h4>'+(rIdx+1)+'. '+R.t+'</h4><p>'+R.p+'</p>'+(R.try?'<p class="try">À toi d\'essayer : touche un des ronds pour avancer. <button class="link" id="rReset">Recommencer</button></p>':'');
+  $('rDots').innerHTML=RULES.map((_,i)=>'<i class="'+(i===rIdx?'on':'')+'"></i>').join('');
+  $('rPrev').disabled=rIdx===0;$('rNext').textContent=rIdx===RULES.length-1?'C\'est parti !':'Suivant ›';
+}
+$('rSlide').addEventListener('click',e=>{
+  if(e.target.id==='rReset'||(e.target.getAttribute&&e.target.getAttribute('data-reset'))){demo={pts:DEMO0.slice()};renderRules();return}
+  const d=e.target.getAttribute&&e.target.getAttribute('data-d');if(!d)return;
+  const q=d.split(',').map(Number);demo.pts.push(q);if(q[0]>=15)demo={pts:DEMO0.slice()};renderRules();
+});
+$('rPrev').onclick=()=>{if(rIdx>0){rIdx--;renderRules()}};
+$('rNext').onclick=()=>{if(rIdx<RULES.length-1){rIdx++;renderRules()}else $('rulesBox').hidden=true};
+$('hRules').onclick=$('gRules').onclick=()=>{rIdx=0;renderRules();$('rulesBox').hidden=false};
 $('rClose').onclick=()=>{$('rulesBox').hidden=true};
 $('zoom').onclick=()=>{zoom=!zoom;render()};
+function soundBtn(){$('sound').innerHTML=SFX.on?ICON.snd:ICON.mute;$('sound').setAttribute('aria-pressed',SFX.on);$('sound').title=SFX.on?'Couper le son':'Remettre le son'}
+$('sound').onclick=()=>{SFX.on=!SFX.on;store.set('cac-sound',SFX.on?'on':'off');if(!SFX.on)engStop();soundBtn()};
+soundBtn();
 $('vCar').onclick=()=>{view=view==='car'?'pen':'car';store.set('cac-view',view);if(view==='pen'){replaying=false;if(shown.anim)cancelAnimationFrame(shown.anim);shown.anim=null}render()};
-function startReplay(){const st=cur();view='car';store.set('cac-view',view);replaying=true;sel=null;render();placeCars(st,0);animate(st,0,st.round,Math.min(30000,st.round*650+400))}
+function startReplay(){const st=cur();view='car';store.set('cac-view',view);replaying=true;sel=null;render();placeCars(st,0);animate(st,0,st.round,Math.min(45000,st.round*560))}
 $('replay').onclick=startReplay;
 $('chatJump').onclick=()=>{unread=0;renderChat();$('chat').scrollIntoView({behavior:'smooth',block:'center'});setTimeout(()=>{try{$('chatIn').focus({preventScroll:true})}catch(e){}},400)};
 $('emo').innerHTML=['😀','😂','😎','😱','😤','🙈','👍','👏','❤️','🎉','🏁','🏎️','💨','💥'].map(e=>'<button type="button" aria-label="Ajouter '+e+'">'+e+'</button>').join('');
