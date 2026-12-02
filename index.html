@@ -1,0 +1,883 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101217">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Course">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>:root{padding:env(safe-area-inset-top) 0 0 0}img{max-width:100%}</style>
+<script src="firebase-config.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="db-adapter.js"></script>
+</head>
+<body>
+<title>Course au crayon</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Racing+Sans+One&family=Patrick+Hand&family=Nunito:wght@400;600;800;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion : un vrai jeu de course familial, nuit de circuit et feuille de papier
+   IDEA le stand d'un circuit : menu sur asphalte sombre, la course se joue sur une feuille quadrillée ou en vue du ciel
+   PICTURE accueil : circuit vu du ciel avec deux voitures qui tournent ; en course : le plateau en grand
+   COLOUR asphalte #101217, panneaux #1a1d25, jaune course #ffd23f, rouge et bleu des pilotes ; papier blanc pour le plateau
+   TYPE Racing Sans One (titres) + Patrick Hand (« au crayon », notes) + Nunito
+   LAYOUT ordi : plateau à gauche, colonne de jeu à droite ; téléphone : barre du haut, plateau, pavé, pilotes, messages */
+:root{color-scheme:dark;--bg:#101217;--pan:#1a1d25;--pan2:#232733;--ln:#2e3341;--tx:#f3f4f7;--tx2:#a3abba;--acc:#ffd23f;--p0:#ff4d5e;--p1:#4d9dff;
+  --paper:#ffffff;--ink:#1d2433;--soft:#5b6577;--grid:#d7e6f6;--grid2:#aecbea;--hatch:#c9ced8}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0;background:var(--bg)}
+body{color:var(--tx);font:16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit}
+.disp{font-family:"Racing Sans One",Nunito,sans-serif;font-weight:400;letter-spacing:.01em}
+.pad-x{padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
+
+/* accueil */
+#home{position:relative;min-height:100svh;display:grid;align-items:end;overflow:hidden}
+#homeBg{position:absolute;inset:0;width:100%;height:100%}
+#home::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(16,18,23,.15) 0%,rgba(16,18,23,.55) 45%,rgba(16,18,23,.96) 78%)}
+.homeIn{position:relative;z-index:1;padding-block:40px max(32px,env(safe-area-inset-bottom,0px));max-width:1240px;width:100%;margin:0 auto}
+.logo{margin:0;line-height:.9}
+.logo span{display:block;font:400 clamp(64px,12vw,128px)/.9 "Racing Sans One",sans-serif;color:var(--acc);text-shadow:0 4px 0 #b8860b,0 8px 24px rgba(0,0,0,.5);transform:skew(-6deg)}
+.logo em{display:block;font:400 clamp(36px,6vw,60px)/1 "Patrick Hand",cursive;font-style:normal;color:#fff;margin:6px 0 0 6px}
+.tag{max-width:34em;color:var(--tx2);margin:14px 0 22px}
+.menu{display:grid;gap:10px;max-width:420px}
+.menu button{display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:left;border:1px solid var(--ln);background:rgba(26,29,37,.92);border-radius:14px;padding:15px 18px;font-weight:800;font-size:18px;cursor:pointer}
+.menu button small{font-weight:600;color:var(--tx2);font-size:14px}
+.menu button.big{background:var(--acc);color:#1a1500;border-color:var(--acc);font:400 26px/1.1 "Racing Sans One",sans-serif}
+.menu button.big small{color:#4a3b00;font:600 14px Nunito,sans-serif}
+.menu button:hover{transform:translateX(3px)}
+.menu button:focus-visible,.cta:focus-visible,.card:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.note{color:var(--tx2);font-size:14px;margin:14px 0 0;max-width:34em}
+
+/* barres du haut */
+.top,.hud{position:sticky;top:0;z-index:5;background:rgba(16,18,23,.94);backdrop-filter:blur(6px);border-bottom:1px solid var(--ln);display:flex;align-items:center;gap:12px;padding-block:calc(10px + env(safe-area-inset-top,0px)) 10px}
+.back{border:1px solid var(--ln);background:var(--pan);border-radius:10px;padding:8px 12px;cursor:pointer;font-weight:800;white-space:nowrap}
+.top h2{margin:0;font:400 28px/1 "Racing Sans One",sans-serif}
+.hudMid{flex:1;display:grid;line-height:1.15}
+.hudMid b{font:400 22px/1.05 "Racing Sans One",sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hudMid span{color:var(--tx2);font-size:13px}
+.tools{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.tool{border:1px solid var(--ln);background:var(--pan);border-radius:10px;min-width:44px;height:40px;padding:0 10px;cursor:pointer;font-weight:700;font-size:14px;position:relative}
+.tool[aria-pressed=true]{background:var(--acc);color:#1a1500;border-color:var(--acc)}
+.badge{position:absolute;top:-6px;right:-6px;background:var(--p0);color:#fff;border-radius:999px;font-size:11px;min-width:18px;height:18px;display:grid;place-items:center;padding:0 4px}
+
+/* préparation */
+.setupIn{max-width:1240px;margin:0 auto;padding-block:20px 48px;display:grid;gap:22px}
+.tabs{display:inline-flex;background:var(--pan);border:1px solid var(--ln);border-radius:12px;padding:4px;gap:4px;justify-self:start}
+.tabs button{border:0;background:none;padding:10px 16px;border-radius:9px;cursor:pointer;font-weight:800}
+.tabs button[aria-pressed=true]{background:var(--acc);color:#1a1500}
+h3{font:400 22px/1 "Racing Sans One",sans-serif;margin:0 0 10px;color:var(--tx)}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:14px}
+.card{border:2px solid var(--ln);background:var(--pan);border-radius:14px;padding:0;overflow:hidden;cursor:pointer;text-align:left;display:grid;position:relative}
+.card svg{display:block;width:100%;height:auto;aspect-ratio:3/2;background:#333}
+.card div{padding:10px 14px 12px;display:grid;gap:2px}
+.card b{font:400 22px/1.1 "Racing Sans One",sans-serif}
+.card span{color:var(--tx2);font-size:14px}
+.card[aria-pressed=true]{border-color:var(--acc);box-shadow:0 0 0 3px rgba(255,210,63,.25)}
+.card i{position:absolute;top:10px;left:10px;background:var(--acc);color:#1a1500;font:400 16px/1 "Racing Sans One",sans-serif;font-style:normal;padding:6px 9px;border-radius:8px}
+.card .lvl{position:absolute;top:10px;right:10px;background:rgba(16,18,23,.85);color:#fff;font-size:13px;font-weight:800;padding:4px 8px;border-radius:999px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{display:flex;align-items:center;gap:8px;border:2px solid var(--ln);background:var(--pan);border-radius:999px;padding:8px 14px;cursor:pointer;font-weight:700}
+.chip i{width:16px;height:16px;border-radius:50%;border:2px solid rgba(255,255,255,.6)}
+.chip[aria-pressed=true]{border-color:var(--acc)}
+.drivers{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px;max-width:620px}
+.drv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:center;background:var(--pan);border:1px solid var(--ln);border-radius:12px;padding:10px 12px}
+.drv svg{width:44px;height:28px}
+.drv label{display:grid;gap:2px;font-size:13px;color:var(--tx2)}
+input{font:16px Nunito,sans-serif;padding:8px 10px;border:1px solid var(--ln);border-radius:8px;background:var(--bg);color:var(--tx);width:100%}
+.cta{justify-self:start;border:0;background:var(--acc);color:#1a1500;font:400 30px/1 "Racing Sans One",sans-serif;padding:16px 34px;border-radius:14px;cursor:pointer;box-shadow:0 5px 0 #b8860b}
+.cta:active{transform:translateY(3px);box-shadow:0 2px 0 #b8860b}
+.cta:disabled{opacity:.4}
+.hint{font-size:14px;color:var(--tx2);margin:8px 0 0}
+
+/* course */
+.gameGrid{max-width:1400px;margin:0 auto;padding-block:16px 40px;display:grid;gap:16px}
+@media(min-width:960px){.gameGrid{grid-template-columns:minmax(0,1fr) 340px;align-items:start}.side{position:sticky;top:76px}}
+.sheet{background:var(--paper);border-radius:10px;padding:6px;box-shadow:0 10px 30px rgba(0,0,0,.45),0 0 0 1px #000}
+.sheet.car{background:#0b0d10}
+.sheet svg{display:block;width:100%;height:auto;touch-action:manipulation;border-radius:6px}
+.side{display:grid;gap:12px}
+.panel{background:var(--pan);border:1px solid var(--ln);border-radius:14px;padding:14px 16px}
+.turn{display:flex;align-items:center;gap:12px}
+.turn .dot{width:20px;height:20px;border-radius:50%;flex:none;background:currentColor;box-shadow:0 0 0 3px var(--pan),0 0 0 5px currentColor}
+.turn b{font:400 26px/1.1 "Racing Sans One",sans-serif;display:block}
+.turn small{color:var(--tx2);font-size:14px;display:block}
+.play{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;align-items:center;margin-top:14px}
+.pad{display:grid;grid-template-columns:repeat(3,52px);grid-template-rows:repeat(3,52px);gap:6px}
+.pad button{border:2px solid var(--ln);background:var(--pan2);border-radius:12px;cursor:pointer;color:var(--cur);display:grid;place-items:center;padding:0}
+.pad button:hover:not(:disabled){border-color:var(--cur)}
+.pad button[aria-pressed=true]{background:var(--cur);color:#fff;border-color:var(--cur)}
+.pad button:disabled{opacity:.25;cursor:not-allowed}
+.pad svg{width:26px;height:26px}
+.acts{display:grid;gap:8px}
+.btn{font:800 16px Nunito,sans-serif;border:0;border-radius:12px;padding:13px 14px;cursor:pointer;background:var(--cur,var(--acc));color:#fff}
+.btn:disabled{opacity:.35;cursor:not-allowed}
+.btn.ghost{background:transparent;color:var(--tx);border:1px solid var(--ln);font-weight:700}
+.btn.yel{background:var(--acc);color:#1a1500}
+.msg{font-size:15px;margin:12px 0 0;padding:10px 12px;background:var(--pan2);border-radius:10px;border-left:3px solid var(--acc)}
+.msg:empty{display:none}
+.seat .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.pls{display:grid;gap:10px}
+.pl{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 10px;align-items:center}
+.pl svg{width:40px;height:26px;grid-row:span 2}
+.pl b{font-weight:900}
+.pl em{font-style:normal;color:var(--tx2);font-size:13px;text-align:right;white-space:nowrap}
+.gauge{grid-column:2/4;height:6px;background:var(--pan2);border-radius:99px;overflow:hidden}
+.gauge i{display:block;height:100%;background:currentColor;border-radius:99px;transition:width .5s}
+.gpline{display:flex;justify-content:space-between;color:var(--tx2);font-size:13px;margin-top:10px;padding-top:10px;border-top:1px solid var(--ln)}
+.msgs{display:grid;gap:6px;max-height:240px;overflow-y:auto;margin-bottom:10px;padding-right:4px}
+.bub{max-width:85%;padding:6px 10px;border-radius:12px;background:var(--pan2);justify-self:start;overflow-wrap:anywhere}
+.bub.me{justify-self:end;background:color-mix(in srgb,var(--who) 30%,var(--pan2))}
+.bub b{display:block;font-size:13px;color:var(--who)}
+.bub time{font-size:12px;color:var(--tx2);margin-left:6px;font-weight:400}
+.emo{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px}
+.emo button{font-size:20px;line-height:1;background:var(--pan2);border:1px solid var(--ln);border-radius:8px;padding:6px;cursor:pointer;min-width:40px;min-height:40px}
+.say{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.link{background:none;border:0;padding:0;color:var(--tx2);text-decoration:underline;cursor:pointer;font-size:14px;justify-self:start}
+.sidefoot{display:flex;flex-wrap:wrap;gap:8px 16px}
+
+/* podium et règles */
+.over{position:fixed;inset:0;z-index:20;background:rgba(8,9,12,.82);display:grid;place-items:center;padding:20px max(16px,env(safe-area-inset-left,0px))}
+.box{background:var(--pan);border:1px solid var(--ln);border-radius:18px;max-width:520px;width:100%;padding:24px;max-height:90svh;overflow-y:auto;text-align:center}
+.box h2{font:400 clamp(34px,7vw,48px)/1 "Racing Sans One",sans-serif;margin:8px 0}
+.box p{color:var(--tx2)}
+.box .acts{margin-top:18px}
+.trophy{width:120px;height:120px}
+.standings{display:grid;gap:6px;margin:14px 0 0;text-align:left}
+.standings div{display:flex;justify-content:space-between;background:var(--pan2);border-radius:10px;padding:8px 12px;font-weight:800}
+.rulesBox{text-align:left}
+.rulesBox ol{padding-left:20px;margin:0}
+.rulesBox li{margin-bottom:8px}
+@keyframes draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+.new{stroke-dasharray:1;animation:draw .6s ease-out}
+@keyframes pop{from{transform:scale(.8);opacity:0}to{transform:none;opacity:1}}
+.box{animation:pop .25s ease-out}
+@media(prefers-reduced-motion:reduce){.new,.box{animation:none}.menu button:hover{transform:none}}
+@media(max-width:600px){.play{grid-template-columns:1fr;justify-items:center}.acts{width:100%}.hud .tool span,.hud .back span,#gRules{display:none}.tool{min-width:40px;padding:0 8px}.hud{gap:8px}.hudMid b{font-size:18px}}
+</style>
+
+<section id="home">
+  <svg id="homeBg" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg>
+  <div class="homeIn pad-x">
+    <h1 class="logo"><span>Course</span><em>au crayon</em></h1>
+    <p class="tag">Le jeu de course sur papier quadrillé, comme à la maison, mais chacun sur son téléphone. On choisit son coup en même temps, et on découvre les deux traits ensemble.</p>
+    <nav class="menu">
+      <button id="hOnline" class="big">Course en ligne <small id="hOnlineS"></small></button>
+      <button id="hLocal">Deux pilotes, un écran <small id="hLocalS"></small></button>
+      <button id="hShare" hidden>Inviter l'autre pilote <small id="hShareS">envoyer le lien</small></button>
+      <button id="hRules">Comment jouer <small>6 règles</small></button>
+    </nav>
+    <p class="note" id="hNote"></p>
+  </div>
+</section>
+
+<section id="setup" hidden>
+  <header class="top pad-x"><button class="back" id="sBack">‹ Menu</button><h2 id="sTitle">Nouvelle course</h2></header>
+  <div class="setupIn pad-x">
+    <div class="tabs"><button id="tSimple" aria-pressed="true">Course simple</button><button id="tGp" aria-pressed="false">Grand Prix</button></div>
+    <div><h3 id="cardsH">Circuit</h3><div class="cards" id="cards"></div></div>
+    <div><h3>Décor</h3><div class="chips" id="themes"></div></div>
+    <div><h3>Pilotes</h3>
+      <div class="drivers">
+        <div class="drv" style="color:var(--p0)"><svg viewBox="-1.1 -.7 2.2 1.4" class="mini0"></svg><label>Voiture rouge<input id="fN0" maxlength="16"></label></div>
+        <div class="drv" style="color:var(--p1)"><svg viewBox="-1.1 -.7 2.2 1.4" class="mini1"></svg><label>Voiture bleue<input id="fN1" maxlength="16"></label></div>
+      </div>
+    </div>
+    <div><button class="cta" id="fGo">Départ !</button><p class="hint" id="sNote"></p></div>
+  </div>
+</section>
+
+<section id="game" hidden>
+  <header class="hud pad-x">
+    <button class="back" id="gMenu">‹<span> Menu</span></button>
+    <div class="hudMid"><b id="hudCircuit"></b><span id="round"></span></div>
+    <div class="tools">
+      <button class="tool" id="vCar" aria-pressed="false" title="Vue voitures ou tracé au crayon"><span>Vue </span>🏎️</button>
+      <button class="tool" id="zoom" aria-pressed="false" title="Zoom sur ma voiture"><span>Zoom </span>🔍</button>
+      <button class="tool" id="replay" title="Revoir la course"><span>Revoir </span>▶</button>
+      <button class="tool" id="chatJump" title="Messages">💬<b class="badge" id="unread" hidden></b></button>
+      <button class="tool" id="gRules" title="Règles">?</button>
+    </div>
+  </header>
+  <div class="gameGrid pad-x">
+    <div class="sheet" id="sheet"><svg id="board" role="img" aria-label="Le circuit et les deux voitures"></svg></div>
+    <aside class="side">
+      <div class="panel">
+        <div class="turn" id="turn"><span class="dot"></span><div><b>Chargement…</b><small></small></div></div>
+        <div class="seat" id="seat" hidden><div class="row" id="seatBtns"></div></div>
+        <div class="play" id="play" hidden>
+          <div class="pad" id="pad"></div>
+          <div class="acts">
+            <button class="btn" id="go" disabled>Valider mon coup</button>
+            <button class="btn" id="crash" hidden>Sortie de piste</button>
+          </div>
+        </div>
+        <button class="btn ghost" id="change" hidden style="margin-top:12px;width:100%">Changer mon coup</button>
+        <p class="msg" id="msg"></p>
+        <p class="hint" id="status"></p>
+      </div>
+      <div class="panel pls" id="players"></div>
+      <div class="panel" id="chat" hidden>
+        <h3>Messages</h3>
+        <div class="msgs" id="msgs"><p class="hint">Pas encore de message. Un petit mot pour lancer la course ?</p></div>
+        <div class="emo" id="emo"></div>
+        <form id="chatForm" class="say"><input id="chatIn" maxlength="300" placeholder="Écris un message…" autocomplete="off"><button class="btn yel" id="chatGo">Envoyer</button></form>
+        <p class="hint" id="chatNote" hidden></p>
+      </div>
+      <div class="sidefoot"><button class="link" id="gNew">Nouvelle course</button><button class="link" id="changeSeat" hidden>Changer de pilote sur cet appareil</button></div>
+    </aside>
+  </div>
+</section>
+
+<div class="over" id="podium" hidden>
+  <div class="box">
+    <svg class="trophy" viewBox="0 0 120 120" aria-hidden="true"><path d="M34 18h52v22c0 20-12 34-26 34S34 60 34 40Z" fill="#ffd23f"/><path d="M60 74c14 0 26-14 26-34V18H72v22c0 18-6 30-12 34Z" fill="#e0b21f"/><path d="M34 26H18c0 18 8 26 18 28M86 26h16c0 18-8 26-18 28" fill="none" stroke="#ffd23f" stroke-width="6"/><rect x="54" y="72" width="12" height="18" fill="#e0b21f"/><rect x="38" y="90" width="44" height="12" rx="3" fill="#8a6a10"/><rect x="32" y="100" width="56" height="10" rx="3" fill="#5e4708"/><path d="M48 30l4 8 9 1-7 6 2 9-8-5-8 5 2-9-7-6 9-1Z" fill="#fff" opacity=".7"/></svg>
+    <h2 id="pTitle"></h2>
+    <p id="pText"></p>
+    <div class="standings" id="pTable"></div>
+    <div class="acts">
+      <button class="btn yel" id="nextStage" hidden></button>
+      <button class="btn ghost" id="pReplay">Revoir la course en voitures</button>
+      <button class="btn ghost" id="pNew">Nouvelle course</button>
+      <button class="link" id="pClose" style="justify-self:center">Voir le circuit</button>
+    </div>
+  </div>
+</div>
+
+<div class="over" id="rulesBox" hidden>
+  <div class="box rulesBox">
+    <h2>Comment jouer</h2>
+    <ol>
+      <li>Les deux pilotes choisissent leur coup en même temps, chacun sur son téléphone. Les coups restent cachés jusqu'à ce que les deux aient validé, puis on découvre les deux traits ensemble.</li>
+      <li>Au premier coup, on avance d'un seul carreau, dans la direction qu'on veut.</li>
+      <li>Ensuite, on reprend le même trait que le coup d'avant, et on peut finir sur ce point ou sur l'un des 8 points autour : on accélère, on ralentit ou on tourne.</li>
+      <li>Le trait doit rester sur la piste. Si aucun point n'est possible, c'est la sortie de piste : on passe autant de tours que sa vitesse, puis on repart à l'arrêt. Tomber dans le ravin coûte 3 tours de plus.</li>
+      <li>Pièges : l'huile empêche de tourner au coup suivant, le sable divise la vitesse par deux. Attention aux passages étroits et aux tunnels.</li>
+      <li>Le premier à faire le tour et repasser la ligne gagne. Grand Prix : quatre circuits à la suite, 3 points pour le vainqueur d'une étape, 1 point pour l'autre, 2 chacun en cas d'égalité.</li>
+    </ol>
+    <div class="acts"><button class="btn yel" id="rClose">C'est parti</button></div>
+  </div>
+</div>
+
+<script>
+{
+const CIRCUITS={
+  boucle:{name:'La boucle',theme:'foret',haz:[],W:44,H:28,w:3.5,pts:[[16,23],[32,23],[38,20],[39,14],[36,8],[28,5],[22,9],[16,5],[8,6],[5,12],[6,19],[10,23]],starts:[[15,22],[15,24]]},
+  epingles:{name:'Les épingles',theme:'paris',haz:[{t:'sable',x:19.5,y:18,r:1.6},{t:'huile',x:30,y:13.3,r:1}],W:46,H:35,w:3,pts:[[14,31],[36,31],[41,28],[40,24],[35,22],[22,22],[17,18],[21,14],[36,13],[41,10],[38,5],[30,4],[10,4],[5,8],[5,27],[9,31]],starts:[[13,30],[13,32]]},
+  col:{name:'Le col du diable',theme:'rallye',haz:[{t:'huile',x:33,y:28.6,r:1.1},{t:'sable',x:41.2,y:21,r:1.6},{t:'huile',x:27,y:6.2,r:1},{t:'sable',x:7.5,y:7,r:1.7}],W:48,H:34,w:3,
+    pts:[[12,29,3],[30,29,3],[37,27,2.5],[40,22,2],[37,17,1.6],[41,12,2],[38,6,2.5],[30,5,3],[24,8,2],[24,14,1.5],[20,18,2],[14,15,2.5],[12,8,2.5],[7,6,2.5],[4,12,2.5],[5,22,3],[7,28,3]],starts:[[11,28],[11,30]]},
+  gorges:{name:'Les gorges du Tarn',theme:'rallye',W:64,H:44,w:2.5,
+    haz:[{t:'huile',x:44,y:38.6,r:1},{t:'sable',x:57.5,y:27,r:1.5},{t:'huile',x:41,y:24,r:1},{t:'sable',x:5,y:26,r:1.6}],
+    tunnels:[[10,11],[19,20]],
+    ravine:[[61.6,8],[64,8],[64,44],[59.6,44],[60.2,39],[62,33],[61.5,27],[61.4,20],[61.6,14]],
+    pts:[[14,39,2.8],[30,39,2.8],[40,38,2.5],[48,40,2.5],[56,37,2.5],[59,30,2.2],[55,24,2],[58,17,2.2],[56,9,2.5],[48,5,2.5],[40,8,1.8],[34,6,1.8],[27,8,2.2],[30,15,2],[38,18,2],[42,25,2.2],[36,30,2],[26,29,2.2],[20,24,2],[22,16,1.8],[16,10,2.2],[8,6,2.5],[4,13,2.5],[6,22,2.2],[4,30,2.5],[8,37,2.8]],starts:[[13,38],[13,40]]}
+};
+const GP_STAGES=['boucle','epingles','col','gorges'];
+const THEMES={
+  foret:{name:'Forêt',ground:'#5fae4e',stripe:'#58a447',road:'#4b5059',curb:['#e23b3b','#ffffff'],line:'#ffffff'},
+  paris:{name:'Rues de Paris',ground:'#bdb6a8',stripe:'#b6ae9f',road:'#53565c',curb:['#e9e5dc','#d6d0c4'],line:'#ffffff'},
+  desert:{name:'Égypte',ground:'#e6c184',stripe:'#dfb877',road:'#6d655b',curb:['#e8772e','#ffffff'],line:'#f4e3c0'},
+  rallye:{name:'Rallye',ground:'#6f9a4f',stripe:'#68924a',road:'#a67b4f',curb:['#7c5a38','#86623e'],line:'#c99a6a'}
+};
+for(const [id,c] of Object.entries(CIRCUITS)){c.id=id;c.haz=c.haz||[];
+  c.segs=[];let s=0;
+  c.pts.forEach((a,i)=>{const b=c.pts[(i+1)%c.pts.length];const l=Math.hypot(b[0]-a[0],b[1]-a[1]),wa=a[2]??c.w,wb=b[2]??c.w;
+    c.segs.push({a,b,l,s,wa,wb,k:(wb-wa)/l,ux:(b[0]-a[0])/l,uy:(b[1]-a[1])/l});s+=l});
+  c.L=s;
+}
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+const DEFAULT_NAMES=['Mathieu','Papa'];
+const clone=o=>JSON.parse(JSON.stringify(o));
+
+// m = distance au bord de la piste (négative : sur la piste). La piste peut se rétrécir d'un point à l'autre.
+function proj(c,x,y){
+  let best={m:1e9,s:0};
+  for(const g of c.segs){
+    const px=x-g.a[0],py=y-g.a[1],u=px*g.ux+py*g.uy,v=Math.abs(-px*g.uy+py*g.ux);
+    let t=u+g.k*v/Math.sqrt(1-g.k*g.k);t=Math.max(0,Math.min(g.l,t));
+    const m=Math.hypot(u-t,v)-(g.wa+g.k*t);
+    if(m<best.m)best={m,s:g.s+t};
+  }
+  return best;
+}
+// Formes SVG de la piste (cercles aux virages + bandes entre eux), élargies de e
+function trackShapes(c,e){
+  let o='';
+  for(const g of c.segs){
+    const ra=g.wa+e,rb=g.wb+e,si=(ra-rb)/g.l,co=Math.sqrt(Math.max(0,1-si*si)),nx=-g.uy,ny=g.ux;
+    const m1=[g.ux*si+nx*co,g.uy*si+ny*co],m2=[g.ux*si-nx*co,g.uy*si-ny*co];
+    o+='<circle cx="'+g.a[0]+'" cy="'+g.a[1]+'" r="'+ra+'"/><polygon points="'+[[g.a,ra,m1],[g.b,rb,m1],[g.b,rb,m2],[g.a,ra,m2]].map(([p,rr,m])=>(p[0]+rr*m[0]).toFixed(3)+','+(p[1]+rr*m[1]).toFixed(3)).join(' ')+'"/>';
+  }
+  return o;
+}
+function inPoly(pl,x,y){let a=false;for(let i=0,j=pl.length-1;i<pl.length;j=i++){const[xi,yi]=pl[i],[xj,yj]=pl[j];if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)a=!a}return a}
+function distPoly(pl,x,y){let m=1e9;for(let i=0,j=pl.length-1;i<pl.length;j=i++){const[ax,ay]=pl[j],[bx,by]=pl[i],dx=bx-ax,dy=by-ay;let t=((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy||1);t=Math.max(0,Math.min(1,t));m=Math.min(m,Math.hypot(x-ax-t*dx,y-ay-t*dy))}return inPoly(pl,x,y)?0:m}
+const inHaz=(c,x,y,t)=>c.haz.some(h=>h.t===t&&Math.hypot(h.x-x,h.y-y)<=h.r);
+// Parcourt un trait par petits pas : reste-t-il sur la piste ? passe-t-il les contrôles et la ligne ?
+function trace(c,p,tx,ty){
+  const n=Math.ceil(Math.hypot(tx-p.x,ty-p.y)/0.1)+1;
+  let cp=p.cp,fin=false,finT=1,prev=proj(c,p.x,p.y).s;
+  for(let k=1;k<=n;k++){
+    const x=p.x+(tx-p.x)*k/n,y=p.y+(ty-p.y)*k/n;const q=proj(c,x,y);
+    if(q.m>1e-9)return null;
+    const f=q.s/c.L;
+    if(cp===0&&f>.3&&f<.45)cp=1;
+    if(cp===1&&f>.6&&f<.75)cp=2;
+    if(cp===2&&!fin&&prev/c.L>.8&&f<.2){fin=true;finT=k/n}
+    prev=q.s;
+  }
+  return{cp,fin,finT};
+}
+// Décors : arbres posés au hasard (toujours les mêmes) hors de la piste, et une tribune le long de la ligne droite
+function decor(c,theme){
+  c.decs=c.decs||{};if(c.decs[theme])return c.decs[theme];
+  let seed=c.W*97+c.H;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+  const trees=[],big=theme==='paris',free=(x,y,r)=>!(c.ravine&&distPoly(c.ravine,x,y)<r+.3)&&proj(c,x,y).m>=r+.5&&!trees.some(q=>Math.hypot(q.x-x,q.y-y)<q.r+r+.3)&&x>r&&y>r&&x<c.W-r&&y<c.H-r;
+  if(theme==='desert'){const want=[['sphinx',1.7],['pyramid',2.6],['pyramid',2.1],['pyramid',1.6]];
+    for(const[t,r0] of want)for(let k=0;k<400;k++){const x=1+rnd()*(c.W-2),y=1+rnd()*(c.H-2);if(free(x,y,r0*(t==='pyramid'?1.5:1.1))){trees.push({x,y,r:r0,t,rot:0});break}}}
+  for(let k=0;k<400&&trees.length<(big?34:46);k++){
+    const x=1+rnd()*(c.W-2),y=1+rnd()*(c.H-2),r=big?.9+rnd()*.7:.55+rnd()*.6,a=rnd();
+    let t=theme==='paris'?(a<.75?'building':'tree'):theme==='desert'?(a<.6?'palm':'rock'):theme==='rallye'?'pine':'tree';
+    if(!free(x,y,r))continue;
+    trees.push({x,y,r,t,rot:rnd()<.5?0:90});
+  }
+  if(theme==='rallye')for(let k=0;k<300&&trees.length<70;k++){
+    const g=c.segs[Math.floor(rnd()*c.segs.length)],f=rnd(),side=rnd()<.5?1:-1,w=g.wa+(g.wb-g.wa)*f+.75;
+    const x=g.a[0]+(g.b[0]-g.a[0])*f-g.uy*w*side,y=g.a[1]+(g.b[1]-g.a[1])*f+g.ux*w*side;
+    if(proj(c,x,y).m<.45||trees.some(q=>Math.hypot(q.x-x,q.y-y)<q.r+.6)||(c.ravine&&distPoly(c.ravine,x,y)<.6))continue;
+    trees.push({x,y,r:.4,t:'hay',rot:Math.atan2(g.uy,g.ux)*180/Math.PI});
+  }
+  const s0=c.segs[0],ux=(s0.b[0]-s0.a[0])/s0.l,uy=(s0.b[1]-s0.a[1])/s0.l;
+  let stand=null;
+  for(const side of[1,-1]){
+    const off=(c.pts[0][2]??c.w)+1.3,cx=s0.a[0]+ux*s0.l*.4-uy*off*side,cy=s0.a[1]+uy*s0.l*.4+ux*off*side;
+    const len=Math.min(10,s0.l*.6),ok=[-.5,0,.5].every(t=>{const x=cx+ux*len*t,y=cy+uy*len*t;return x>1&&y>1&&x<c.W-1&&y<c.H-1&&proj(c,x,y).m>.7});
+    if(ok){stand={cx,cy,len,ang:Math.atan2(uy,ux)*180/Math.PI};break}
+  }
+  if(stand)for(let i=trees.length-1;i>=0;i--){const t=trees[i];if(t.t==='pyramid'||t.t==='sphinx')continue;if(Math.hypot(t.x-stand.cx,t.y-stand.cy)<stand.len/2+t.r+1)trees.splice(i,1)}
+  return c.decs[theme]={trees,stand};
+}
+
+function newGame(cid,names,theme,gp){
+  const c=CIRCUITS[cid];
+  return{circuit:cid,theme:THEMES[theme]?theme:c.theme,gp:gp||null,round:0,picks:{},over:false,result:'',msg:'',n:0,
+    players:c.starts.map(([x,y],i)=>({name:names[i]||DEFAULT_NAMES[i],x,y,vx:0,vy:0,path:x+','+y,cp:0,done:false,finT:1,crashes:0,skip:0,oil:false}))};
+}
+function candidates(st,i){
+  const c=CIRCUITS[st.circuit],p=st.players[i],out=[];
+  for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
+    const tx=p.x+p.vx+dx,ty=p.y+p.vy+dy;
+    if(tx===p.x&&ty===p.y)continue;
+    const r=tx>0&&ty>0&&tx<c.W&&ty<c.H&&!(p.oil&&(dx||dy))?trace(c,p,tx,ty):null;
+    out.push({dx,dy,tx,ty,ok:!!r,r});
+  }
+  return out;
+}
+const themeOf=st=>THEMES[st.theme]?st.theme:CIRCUITS[st.circuit].theme;
+const pickOf=(st,i)=>st.players[i].skip>0&&!st.over?'wait':((st.picks&&st.picks[i])||'');
+// Les deux coups sont connus : on les joue ensemble (calcul identique sur les deux téléphones)
+function resolve(st){
+  const s=clone(st),notes=[],c=CIRCUITS[st.circuit];s.round++;
+  s.players.forEach((p,i)=>{
+    const pk=pickOf(st,i);let k=null;
+    if(pk==='wait'){p.skip--;p.path+=';'+p.x+','+p.y;return}
+    if(pk&&pk!=='crash'){const[dx,dy]=pk.split(',').map(Number);k=candidates(st,i).find(q=>q.dx===dx&&q.dy===dy&&q.ok)}
+    if(!k){const sp=Math.max(1,Math.round(Math.hypot(p.vx,p.vy)));const rav=c.ravine&&distPoly(c.ravine,p.x,p.y)<4,pen=sp+(rav?3:0);p.vx=0;p.vy=0;p.oil=false;p.crashes++;p.skip=pen-1;p.path+=';'+p.x+','+p.y;notes.push(p.name+(rav?' tombe dans le ravin à vitesse '+sp:' sort de la piste à vitesse '+sp)+' : '+pen+' tour'+(pen>1?'s':'')+' sans jouer, puis repart à l\'arrêt.');return}
+    p.vx=k.tx-p.x;p.vy=k.ty-p.y;p.x=k.tx;p.y=k.ty;p.path+=';'+p.x+','+p.y;p.cp=k.r.cp;
+    if(k.r.fin){p.done=true;p.finT=k.r.finT}
+    p.oil=false;
+    if(!p.done&&inHaz(c,p.x,p.y,'huile')){p.oil=true;notes.push(p.name+' glisse sur l\'huile : impossible de tourner au prochain coup !')}
+    if(!p.done&&inHaz(c,p.x,p.y,'sable')){p.vx=Math.trunc(p.vx/2);p.vy=Math.trunc(p.vy/2);notes.push(p.name+' s\'enlise dans le sable : vitesse divisée par deux.')}
+  });
+  s.picks={};
+  const [a,b]=s.players;
+  if(a.done||b.done){
+    s.over=true;
+    let w=a.done&&b.done?(Math.abs(a.finT-b.finT)<1e-9?-1:(a.finT<b.finT?0:1)):(a.done?0:1);
+    s.result=w<0?'Égalité ! Les deux voitures coupent la ligne ensemble.':s.players[w].name+' gagne en '+s.round+' coup'+(s.round>1?'s':'')+' !';
+    if(s.gp){const g=s.gp;g.pts=g.pts||[0,0];if(w<0){g.pts[0]+=2;g.pts[1]+=2}else{g.pts[w]+=3;g.pts[1-w]+=1}
+      g.hist=(g.hist||[]).concat([w]);
+      const tot=s.players[0].name+' '+g.pts[0]+' – '+s.players[1].name+' '+g.pts[1];
+      if(g.idx>=g.stages.length-1){const ch=g.pts[0]===g.pts[1]?-1:(g.pts[0]>g.pts[1]?0:1);s.result+=' '+(ch<0?'Grand Prix à égalité, '+tot+' !':s.players[ch].name+' remporte le Grand Prix, '+tot+' !')}
+      else s.result+=' Grand Prix : '+tot+'.'}
+    if(a.done&&b.done&&w>=0)notes.push('Les deux passent la ligne au même tour, mais '+s.players[w].name+' la coupe un peu plus tôt.');
+  }
+  s.msg=notes.join(' ');
+  if(!s.over&&s.players.every(p=>p.skip>0)){const r2=resolve(s);r2.msg=[s.msg,r2.msg].filter(Boolean).join(' ');return r2}
+  return s;
+}
+
+// ---------- état ----------
+let mode='online',view='pen',db=null,docRef=null,online={state:null,exists:false,loaded:false,err:'',readOnly:false};
+let local=null,seat=null,sel=null,confirmNew=false,resolvedKey='',zoom=window.innerWidth<700;
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+seat=store.get('cac-seat');seat=seat===null||seat===''?null:+seat;
+if(store.get('cac-view')==='car')view='car';
+function cur(){return mode==='online'?(online.state||newGame('boucle',DEFAULT_NAMES)):local}
+// Sons et vibrations (après un premier geste sur la page)
+let actx=null;
+document.addEventListener('pointerdown',()=>{try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();if(actx.state==='suspended')actx.resume()}catch(e){}},{passive:true});
+function ping(kind){
+  try{navigator.vibrate&&navigator.vibrate(kind==='msg'?40:[60,40,60])}catch(e){}
+  try{if(!actx)return;const notes=kind==='msg'?[880]:[523,784];notes.forEach((fq,i)=>{const o=actx.createOscillator(),g=actx.createGain(),t=actx.currentTime+i*.12;
+    o.frequency.value=fq;o.type='triangle';g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.15,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+.25);o.connect(g).connect(actx.destination);o.start(t);o.stop(t+.3)})}catch(e){}
+}
+// Qui doit choisir sur cet appareil maintenant ?
+function chooser(st){
+  if(st.over)return -1;
+  if(mode==='local')return[0,1].find(i=>!pickOf(st,i))??-1;
+  if(!online.loaded||online.readOnly||seat===null||seat<0)return -1;
+  return pickOf(st,seat)?-1:seat;
+}
+
+async function saveLocal(s){local=s;store.set('cac-local',JSON.stringify(s));render()}
+function writeErr(e){
+  if(e&&e.code==='invalid_argument'){online.readOnly=true;online.err='Ton coup n\'a pas pu être enregistré : le jeu en ligne refuse l\'écriture. Vérifie les règles Firebase.'}
+  else online.err='Le coup n\'est pas parti (connexion ?). Réessaie dans un instant.';
+  render();
+}
+async function writeAll(s){s.n=(cur().n||0)+1;online.state=s;online.exists=true;render();try{await docRef.set(s)}catch(e){writeErr(e)}}
+async function submitPick(i,val){
+  sel=null;
+  const s=clone(cur());s.picks=s.picks||{};s.picks[i]=val;
+  const both=[0,1].every(j=>pickOf(s,j));
+  if(mode==='local'){saveLocal(both?resolve(s):s);return}
+  if(both||!online.exists){writeAll(both?resolve(s):s);return}
+  online.state=s;render();
+  try{await docRef.update({picks:{[i]:val}})}catch(e){writeErr(e)}
+}
+
+// ---------- dessin ----------
+const shown={key:'',round:-1,anim:null};
+function arrow(dx,dy){
+  if(!dx&&!dy)return'<svg viewBox="-12 -12 24 24"><circle r="5" fill="currentColor"/></svg>';
+  const a=Math.atan2(dy,dx)*180/Math.PI;
+  return'<svg viewBox="-12 -12 24 24"><g transform="rotate('+a+')"><path d="M-8 0H7M2-5l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></g></svg>';
+}
+function carSVG(i){
+  const col='var(--p'+i+')';
+  return'<g id="car'+i+'"><g transform="scale(1.25)">'+
+    '<ellipse cx=".08" cy=".1" rx=".8" ry=".42" fill="#000" opacity=".25"/>'+
+    '<rect x="-.55" y="-.46" width=".34" height=".16" rx=".05" fill="#15171c"/><rect x="-.55" y=".3" width=".34" height=".16" rx=".05" fill="#15171c"/>'+
+    '<rect x=".28" y="-.44" width=".3" height=".14" rx=".05" fill="#15171c"/><rect x=".28" y=".3" width=".3" height=".14" rx=".05" fill="#15171c"/>'+
+    '<rect x="-.82" y="-.42" width=".18" height=".84" rx=".05" fill="'+col+'"/><rect x="-.82" y="-.42" width=".18" height=".84" rx=".05" fill="#000" opacity=".3"/>'+
+    '<path d="M-.7-.3Q-.2-.36.45-.24Q.78-.12.8 0Q.78.12.45.24Q-.2.36-.7.3Z" fill="'+col+'"/>'+
+    '<rect x=".66" y="-.36" width=".14" height=".72" rx=".04" fill="'+col+'"/>'+
+    '<path d="M-.7-.07H.78V.07H-.7Z" fill="#fff" opacity=".85"/>'+
+    '<path d="M-.22-.17Q.05-.2.2-.12Q.26 0 .2.12Q.05.2-.22.17Z" fill="#17222f"/><path d="M.05-.12Q.15-.1.18-.04" stroke="#fff" stroke-width=".04" fill="none" opacity=".6"/>'+
+    '</g></g>';
+}
+function pathPts(p){return p.path.split(';').map(q=>q.split(',').map(Number))}
+// position d'une voiture à l'instant t (en tours, fractionnaire) le long de son tracé
+function carAt(c,pts,t){
+  const n=pts.length-1;t=Math.max(0,Math.min(n,t));
+  const k=Math.min(Math.floor(t),Math.max(0,n-1)),f=n?t-k:0,a=pts[k],b=pts[Math.min(k+1,n)];
+  const e=f<.5?2*f*f:1-2*(1-f)*(1-f);
+  const x=a[0]+(b[0]-a[0])*e,y=a[1]+(b[1]-a[1])*e;
+  let ang=null;
+  for(let j=Math.min(k+1,n);j>0&&ang===null;j--){const u=pts[j],v=pts[j-1];if(u[0]!==v[0]||u[1]!==v[1])ang=Math.atan2(u[1]-v[1],u[0]-v[0])}
+  if(ang===null){const g=c.segs[0];ang=Math.atan2(g.b[1]-g.a[1],g.b[0]-g.a[0])}
+  return{x,y,ang:ang*180/Math.PI};
+}
+function placeCars(st,t){
+  const c=CIRCUITS[st.circuit];
+  st.players.forEach((p,i)=>{const el=document.getElementById('car'+i);if(!el)return;const q=carAt(c,pathPts(p),t);el.setAttribute('transform','translate('+q.x+' '+q.y+') rotate('+q.ang+')')});
+}
+function animate(st,from,to,ms){
+  if(shown.anim)cancelAnimationFrame(shown.anim);
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches){placeCars(st,to);return}
+  const t0=performance.now();
+  const step=now=>{const f=Math.min(1,(now-t0)/ms);placeCars(st,from+(to-from)*f);shown.anim=f<1?requestAnimationFrame(step):null;if(f>=1)afterReplay()};
+  shown.anim=requestAnimationFrame(step);
+}
+let replaying=false;
+function afterReplay(){if(replaying){replaying=false;render()}}
+
+// Le décor complet d'un circuit (sol, piste, pièges, décors, tunnels), réutilisé par le plateau, l'accueil et les aperçus
+function scene(c,th,car,pf,grid){
+  const W=c.W,H=c.H,w=c.pts[0][2]??c.w,T=THEMES[th],dec=decor(c,th);
+  const d='M'+c.pts.map(p=>p[0]+' '+p[1]).join('L')+'Z';
+  let g='';
+  for(let x=1;x<W;x++)g+='<line x1="'+x+'" y1="0" x2="'+x+'" y2="'+H+'" stroke="'+(car?'#fff':'var('+(x%5?'--grid':'--grid2')+')')+'" stroke-width="'+(x%5?.05:.07)+'"'+(car?' opacity=".13"':'')+'/>';
+  for(let y=1;y<H;y++)g+='<line x1="0" y1="'+y+'" x2="'+W+'" y2="'+y+'" stroke="'+(car?'#fff':'var('+(y%5?'--grid':'--grid2')+')')+'" stroke-width="'+(y%5?.05:.07)+'"'+(car?' opacity=".13"':'')+'/>';
+  const s0=c.segs[0],ux=(s0.b[0]-s0.a[0])/s0.l,uy=(s0.b[1]-s0.a[1])/s0.l,nx=-uy,ny=ux,[sx,sy]=s0.a;
+  let flag='';const cells=Math.round(w*2/.5);
+  for(let k=0;k<cells;k++)for(let j=0;j<2;j++){const t=-w+k*.5;const px=sx+nx*t+ux*(j*.5-.5),py=sy+ny*t+uy*(j*.5-.5);
+    flag+='<rect x="'+Math.min(px,px+nx*.5+ux*.5)+'" y="'+Math.min(py,py+ny*.5+uy*.5)+'" width=".5" height=".5" fill="'+((k+j)%2?(car?'#fff':'none'):(car?'#111':'var(--ink)'))+'" opacity="'+(car?1:.75)+'"/>'}
+  const ax=sx+ux*4,ay=sy+uy*4;
+  const arr='<path d="M'+(ax-ux*1.2)+' '+(ay-uy*1.2)+'L'+(ax+ux*1.2)+' '+(ay+uy*1.2)+'M'+(ax+ux*.4+nx*.6)+' '+(ay+uy*.4+ny*.6)+'L'+(ax+ux*1.2)+' '+(ay+uy*1.2)+'L'+(ax+ux*.4-nx*.6)+' '+(ay+uy*.4-ny*.6)+'" fill="none" stroke="'+(car?'#fff':'var(--soft)')+'" stroke-width=".12" stroke-linecap="round" stroke-linejoin="round" opacity="'+(car?.7:1)+'"/>';
+  // décors
+  let deco='';
+  const st0=dec.stand;
+  if(car){
+    deco+=dec.trees.map(t=>{const{x,y,r}=t,sh='<circle cx="'+(x+.18)+'" cy="'+(y+.22)+'" r="'+r+'" fill="#000" opacity=".22"/>';
+      if(t.t==='building'){const bw=r*2,bh=r*1.4;return'<g transform="translate('+x+' '+y+') rotate('+t.rot+')"><rect x="'+(-bw/2+.2)+'" y="'+(-bh/2+.25)+'" width="'+bw+'" height="'+bh+'" fill="#000" opacity=".25"/><rect x="'+(-bw/2)+'" y="'+(-bh/2)+'" width="'+bw+'" height="'+bh+'" fill="#e6dcc6"/><rect x="'+(-bw/2+.15)+'" y="'+(-bh/2+.15)+'" width="'+(bw-.3)+'" height="'+(bh-.3)+'" fill="#7f8c9b"/><path d="M'+(-bw/2+.15)+' 0H'+(bw/2-.15)+'" stroke="#9aa6b4" stroke-width=".12"/><rect x="'+(bw/4)+'" y="'+(-bh/2+.3)+'" width=".3" height=".22" fill="#b5654a"/><rect x="'+(-bw/4)+'" y="'+(bh/2-.55)+'" width=".3" height=".22" fill="#b5654a"/></g>'}
+      if(t.t==='pyramid')return'<g transform="translate('+x+' '+y+')"><path d="M'+(-r+.5)+' '+(-r+.6)+'L'+(r+.6)+' '+(-r+.6)+'L'+(r+.9)+' '+(r+.8)+'L'+(-r+.5)+' '+(r+.6)+'Z" fill="#000" opacity=".18"/><path d="M'+(-r)+' '+(-r)+'L'+r+' '+(-r)+'L0 0Z" fill="#f0d49a"/><path d="M'+r+' '+(-r)+'L'+r+' '+r+'L0 0Z" fill="#c9a463"/><path d="M'+r+' '+r+'L'+(-r)+' '+r+'L0 0Z" fill="#b38b4e"/><path d="M'+(-r)+' '+r+'L'+(-r)+' '+(-r)+'L0 0Z" fill="#e2c07f"/><path d="M'+(-r)+' '+(-r)+'L'+r+' '+r+'M'+r+' '+(-r)+'L'+(-r)+' '+r+'" stroke="#a88246" stroke-width=".06"/></g>';
+      if(t.t==='sphinx')return'<g transform="translate('+x+' '+y+') scale(1.35)"><rect x="-1.5" y="-.45" width="3" height="1.2" rx=".4" fill="#000" opacity=".18"/><rect x="-1.7" y="-.6" width="2.8" height="1.2" rx=".5" fill="#d8b878"/><rect x="1" y="-.5" width="1" height=".28" rx=".1" fill="#cfae6c"/><rect x="1" y=".22" width="1" height=".28" rx=".1" fill="#cfae6c"/><rect x=".45" y="-.42" width=".75" height=".84" rx=".15" fill="#2f5d9e"/><path d="M.5-.28H1.15M.5 0H1.15M.5.28H1.15" stroke="#e9c24a" stroke-width=".1"/><rect x=".85" y="-.2" width=".4" height=".4" rx=".1" fill="#d8b878"/></g>';
+      if(t.t==='palm')return'<circle cx="'+(x+.15)+'" cy="'+(y+.2)+'" r="'+r*.9+'" fill="#000" opacity=".15"/><g transform="translate('+x+' '+y+')">'+[0,60,120,180,240,300].map(a=>'<ellipse cx="'+r*.5+'" rx="'+r*.55+'" ry="'+r*.18+'" transform="rotate('+(a+t.r*40)+')" fill="#4e9a3c"/>').join('')+'<circle r="'+r*.18+'" fill="#7a5530"/></g>';
+      if(t.t==='cactus')return sh+'<circle cx="'+x+'" cy="'+y+'" r="'+r*.8+'" fill="#4f9a4a"/><path d="M'+x+' '+(y-r*.8)+'V'+(y+r*.8)+'M'+(x-r*.8)+' '+y+'H'+(x+r*.8)+'" stroke="#3d7d3a" stroke-width=".1"/><circle cx="'+x+'" cy="'+y+'" r=".12" fill="#f06c9b"/>';
+      if(t.t==='rock')return'<ellipse cx="'+(x+.15)+'" cy="'+(y+.2)+'" rx="'+r+'" ry="'+r*.7+'" fill="#000" opacity=".2"/><ellipse cx="'+x+'" cy="'+y+'" rx="'+r+'" ry="'+r*.7+'" fill="#a57f52"/><ellipse cx="'+(x-r*.25)+'" cy="'+(y-r*.2)+'" rx="'+r*.5+'" ry="'+r*.3+'" fill="#c49a68"/>';
+      if(t.t==='hay')return'<g transform="translate('+x+' '+y+') rotate('+t.rot+')"><rect x="-.5" y="-.28" width="1" height=".56" rx=".12" fill="#d9b45a"/><path d="M-.25-.28V.28M0-.28V.28M.25-.28V.28" stroke="#b8923c" stroke-width=".06"/></g>';
+      if(t.t==='pine')return sh+'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="#24502c"/><circle cx="'+x+'" cy="'+y+'" r="'+r*.65+'" fill="#2f6a39"/><circle cx="'+x+'" cy="'+y+'" r="'+r*.3+'" fill="#3d8248"/>';
+      return sh+'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="#2f7d3a"/><circle cx="'+(x-r*.25)+'" cy="'+(y-r*.25)+'" r="'+r*.6+'" fill="#43a04c"/><circle cx="'+(x-r*.35)+'" cy="'+(y-r*.35)+'" r="'+r*.22+'" fill="#6cc46a"/>'}).join('');
+    if(st0){let crowd='';const cols=['#f4d03f','#e74c3c','#3498db','#fff','#9b59b6','#1abc9c','#e67e22'];for(let k=0;k<Math.floor(st0.len/.45);k++)for(let r=0;r<2;r++)crowd+='<circle cx="'+(-st0.len/2+.3+k*.45+r*.2)+'" cy="'+(-.25+r*.5)+'" r=".15" fill="'+cols[(k*3+r*5)%cols.length]+'"/>';
+      deco+='<g transform="translate('+st0.cx+' '+st0.cy+') rotate('+st0.ang+')"><rect x="'+(-st0.len/2+.15)+'" y="-.45" width="'+st0.len+'" height="1.25" fill="#000" opacity=".2"/><rect x="'+(-st0.len/2)+'" y="-.6" width="'+st0.len+'" height="1.2" rx=".1" fill="#8c96a3"/>'+crowd+'<rect x="'+(-st0.len/2)+'" y="-.75" width="'+st0.len+'" height=".22" fill="#d7263d"/></g>'}
+  }else{
+    deco+=dec.trees.map(t=>{const{x,y,r}=t;let o='<g fill="none" stroke="var(--soft)" stroke-width=".07" opacity=".7" transform="translate('+x+' '+y+') rotate('+(t.rot||0)+')">';
+      if(t.t==='building')o+='<rect x="'+(-r)+'" y="'+(-r*.7)+'" width="'+2*r+'" height="'+1.4*r+'"/><path d="M'+(-r)+' 0H'+r+'"/>';
+      else if(t.t==='hay')o+='<rect x="-.5" y="-.28" width="1" height=".56" rx=".12"/>';
+      else if(t.t==='rock')o+='<ellipse rx="'+r+'" ry="'+r*.7+'"/>';
+      else if(t.t==='pyramid')o+='<rect x="'+(-r)+'" y="'+(-r)+'" width="'+2*r+'" height="'+2*r+'"/><path d="M'+(-r)+' '+(-r)+'L'+r+' '+r+'M'+r+' '+(-r)+'L'+(-r)+' '+r+'"/>';
+      else if(t.t==='sphinx')o+='<rect x="-1.7" y="-.6" width="2.8" height="1.2" rx=".5"/><rect x=".45" y="-.42" width=".75" height=".84"/>';
+      else if(t.t==='palm')o+=[0,60,120].map(a=>'<path d="M'+(-r)+' 0H'+r+'" transform="rotate('+a+')"/>').join('');
+      else if(t.t==='cactus')o+='<path d="M0 '+r+'V'+(-r)+'M0 0h'+r*.5+'v'+(-r*.5)+'M0 '+r*.2+'h'+(-r*.5)+'v'+(-r*.5)+'"/>';
+      else o+='<circle r="'+r+'"/><path d="M'+(-r*.4)+' 0q'+r*.2+' -'+r*.4+' '+r*.5+' -'+r*.2+'"/>';
+      return o+'</g>'}).join('');
+    if(st0)deco+='<g transform="translate('+st0.cx+' '+st0.cy+') rotate('+st0.ang+')" fill="none" stroke="var(--soft)" stroke-width=".07"><rect x="'+(-st0.len/2)+'" y="-.6" width="'+st0.len+'" height="1.2"/>'+Array.from({length:Math.floor(st0.len/.6)},(_,k)=>'<circle cx="'+(-st0.len/2+.35+k*.6)+'" cy="0" r=".16"/>').join('')+'</g>';
+  }
+  // pièges
+  let haz='';
+  for(const h of c.haz){
+    if(h.t==='huile')haz+=car?'<g><circle cx="'+h.x+'" cy="'+h.y+'" r="'+h.r+'" fill="#15151c" opacity=".85"/><circle cx="'+(h.x+h.r*.5)+'" cy="'+(h.y+h.r*.3)+'" r="'+h.r*.45+'" fill="#15151c" opacity=".85"/><ellipse cx="'+(h.x-h.r*.3)+'" cy="'+(h.y-h.r*.3)+'" rx="'+h.r*.45+'" ry="'+h.r*.2+'" fill="url(#'+pf+'sheen)" opacity=".7"/></g>'
+      :'<g fill="var(--ink)" opacity=".22"><circle cx="'+h.x+'" cy="'+h.y+'" r="'+h.r+'"/><circle cx="'+(h.x+h.r*.5)+'" cy="'+(h.y+h.r*.3)+'" r="'+h.r*.45+'"/></g><text x="'+h.x+'" y="'+(h.y+.3)+'" text-anchor="middle" font-size=".8" fill="var(--ink)" font-family="Patrick Hand,cursive">huile</text>';
+    else haz+=car?'<circle cx="'+h.x+'" cy="'+h.y+'" r="'+h.r+'" fill="#e3c58c"/><circle cx="'+h.x+'" cy="'+h.y+'" r="'+h.r+'" fill="url(#'+pf+'dots)"/>'
+      :'<circle cx="'+h.x+'" cy="'+h.y+'" r="'+h.r+'" fill="url(#'+pf+'pdots)" stroke="var(--soft)" stroke-width=".05" stroke-dasharray=".2 .15"/><text x="'+h.x+'" y="'+(h.y+.3)+'" text-anchor="middle" font-size=".8" fill="var(--ink)" font-family="Patrick Hand,cursive">sable</text>';
+  }
+  let rav='',tun='';
+  if(c.ravine){const pp=c.ravine.map(p=>p.join(',')).join(' ');
+    rav=car?'<polygon points="'+pp+'" fill="url(#'+pf+'cliff)"/><polyline points="'+c.ravine.slice(-6).map(p=>(p[0]+1.1)+','+p[1]).join(' ')+'" fill="none" stroke="#5aa9d6" stroke-width=".35" stroke-linecap="round" opacity=".9"/><polyline points="'+c.ravine.slice(3).concat([c.ravine[0]]).map(p=>p.join(',')).join(' ')+'" fill="none" stroke="#d9dde2" stroke-width=".18" stroke-dasharray=".5 .2"/>'
+      :'<polygon points="'+pp+'" fill="url(#'+pf+'xhatch)" stroke="var(--ink)" stroke-width=".07"/><text x="'+(c.ravine[1][0]-1.2)+'" y="'+((c.ravine[1][1]+c.ravine[2][1])/2)+'" font-size=".9" fill="var(--ink)" font-family="Patrick Hand,cursive" transform="rotate(90 '+(c.ravine[1][0]-1.2)+' '+((c.ravine[1][1]+c.ravine[2][1])/2)+')">ravin</text>';}
+  for(const[i,j] of c.tunnels||[]){const a=c.pts[i],b=c.pts[j],wa=(a[2]??c.w),wb=(b[2]??c.w),len=Math.hypot(b[0]-a[0],b[1]-a[1]),ux=(b[0]-a[0])/len,uy=(b[1]-a[1])/len;
+    const m=.12,p0=[a[0]+ux*len*m,a[1]+uy*len*m],p1=[b[0]-ux*len*m,b[1]-uy*len*m],ww=Math.max(wa,wb)+1.4,an=Math.atan2(uy,ux)*180/Math.PI,L2=len*(1-2*m);
+    tun+=car?'<g transform="translate('+p0[0]+' '+p0[1]+') rotate('+an+')"><rect x=".2" y="'+(-ww+.3)+'" width="'+L2+'" height="'+2*ww+'" rx="1" fill="#000" opacity=".25"/><rect y="'+(-ww)+'" width="'+L2+'" height="'+2*ww+'" rx="1" fill="#8a8178"/><rect x=".3" y="'+(-ww+.3)+'" width="'+(L2-.6)+'" height="'+(2*ww-.6)+'" rx=".8" fill="#a39a90"/><ellipse cx="'+L2*.3+'" cy="'+(-ww*.3)+'" rx="'+L2*.2+'" ry=".5" fill="#b7aea3"/><ellipse cx="'+L2*.7+'" cy="'+(ww*.35)+'" rx="'+L2*.15+'" ry=".4" fill="#958c82"/><rect x="-.1" y="'+(-ww+1.2)+'" width=".35" height="'+(2*ww-2.4)+'" fill="#1c1a18"/><rect x="'+(L2-.25)+'" y="'+(-ww+1.2)+'" width=".35" height="'+(2*ww-2.4)+'" fill="#1c1a18"/></g>'
+      :'<g transform="translate('+p0[0]+' '+p0[1]+') rotate('+an+')"><rect y="'+(-ww)+'" width="'+L2+'" height="'+2*ww+'" rx="1" fill="url(#'+pf+'xhatch)" stroke="var(--ink)" stroke-width=".07"/></g><text x="'+((p0[0]+p1[0])/2)+'" y="'+((p0[1]+p1[1])/2+.3)+'" text-anchor="middle" font-size=".9" fill="var(--ink)" font-family="Patrick Hand,cursive" style="paint-order:stroke" stroke="var(--paper)" stroke-width=".25">tunnel</text>';}
+  const ground=car?
+    '<rect width="'+W+'" height="'+H+'" fill="'+T.ground+'"/>'+Array.from({length:Math.ceil(W/2)},(_,k)=>k%2?'<rect x="'+k*2+'" width="2" height="'+H+'" fill="'+T.stripe+'"/>':'').join('')+
+    '<g fill="url(#'+pf+'curb)">'+trackShapes(c,.32)+'</g><g fill="'+T.road+'">'+trackShapes(c,0)+'</g><path d="'+d+'" fill="none" stroke="'+T.line+'" stroke-width=".1" stroke-dasharray=".8 .8" opacity=".5"/>'
+   :'<rect width="'+W+'" height="'+H+'" fill="url(#'+pf+'hatch)"/>'+
+    '<g fill="var(--ink)">'+trackShapes(c,.08)+'</g><g fill="var(--paper)">'+trackShapes(c,0)+'</g>';
+  return{defs:'<pattern id="'+pf+'hatch" width=".7" height=".7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2=".7" stroke="var(--hatch)" stroke-width=".07"/></pattern>'+
+    '<pattern id="'+pf+'curb" width="1.2" height="1.2" patternUnits="userSpaceOnUse"><rect width="1.2" height="1.2" fill="'+T.curb[1]+'"/><rect width=".6" height=".6" fill="'+T.curb[0]+'"/><rect x=".6" y=".6" width=".6" height=".6" fill="'+T.curb[0]+'"/></pattern>'+
+    '<pattern id="'+pf+'dots" width=".5" height=".5" patternUnits="userSpaceOnUse"><circle cx=".15" cy=".15" r=".06" fill="#c9a76a"/><circle cx=".4" cy=".35" r=".05" fill="#f3dcae"/></pattern>'+
+    '<pattern id="'+pf+'pdots" width=".45" height=".45" patternUnits="userSpaceOnUse"><circle cx=".2" cy=".2" r=".05" fill="var(--soft)"/></pattern>'+
+    '<pattern id="'+pf+'xhatch" width=".5" height=".5" patternUnits="userSpaceOnUse" patternTransform="rotate(-30)"><line x1="0" y1="0" x2="0" y2=".5" stroke="var(--soft)" stroke-width=".05"/><line x1="0" y1=".25" x2=".5" y2=".25" stroke="var(--soft)" stroke-width=".04"/></pattern><linearGradient id="'+pf+'cliff" x1="0" x2="1"><stop offset="0" stop-color="#6b5440"/><stop offset=".55" stop-color="#3a2d23"/><stop offset="1" stop-color="#2a3b45"/></linearGradient><linearGradient id="'+pf+'sheen"><stop offset="0" stop-color="#7f5af0"/><stop offset=".5" stop-color="#2cb67d"/><stop offset="1" stop-color="#ffd166"/></linearGradient>',base:ground+rav+haz+deco+(grid?g:'')+flag+arr,tun};
+}
+
+// ---------- plateau ----------
+const svg=$('board');
+function drawBoard(st,cands,ch){
+  const c=CIRCUITS[st.circuit],W=c.W,H=c.H,car=view==='car',th=themeOf(st);
+  let vb=[0,0,W,H];
+  if(zoom&&!replaying){
+    const fi=ch>=0?ch:(seat===0||seat===1?seat:0),p=st.players[fi],zw=Math.min(W,20),zh=Math.min(H,14);
+    const cx=p.x+p.vx*.6,cy=p.y+p.vy*.6;vb=[Math.max(0,Math.min(W-zw,cx-zw/2)),Math.max(0,Math.min(H-zh,cy-zh/2)),zw,zh];
+  }
+  svg.setAttribute('viewBox',vb.map(v=>+v.toFixed(2)).join(' '));
+  $('sheet').classList.toggle('car',car);
+  const sc=scene(c,th,car,'b',true);
+  let traces='';
+  st.players.forEach((p,i)=>{
+    const pts=pathPts(p),col='var(--p'+i+')';
+    if(car){if(pts.length>1)traces+='<polyline points="'+pts.map(q=>q.join(',')).join(' ')+'" fill="none" stroke="'+col+'" stroke-width=".1" stroke-dasharray=".2 .25" opacity=".8"/>';return}
+    if(pts.length>1){
+      traces+='<polyline points="'+pts.slice(0,-1).map(q=>q.join(',')).join(' ')+'" fill="none" stroke="'+col+'" stroke-width=".16" stroke-linejoin="round"/>';
+      const a=pts[pts.length-2],b=pts[pts.length-1],key=st.circuit+i+':'+p.path;
+      traces+='<line class="'+(drawnKeys.has(key)?'':'new')+'" pathLength="1" x1="'+a[0]+'" y1="'+a[1]+'" x2="'+b[0]+'" y2="'+b[1]+'" stroke="'+col+'" stroke-width=".16" stroke-linecap="round"/>';
+      drawnKeys.add(key);
+    }
+    traces+=pts.map(q=>'<circle cx="'+q[0]+'" cy="'+q[1]+'" r=".17" fill="'+col+'"/>').join('');
+    traces+='<circle cx="'+p.x+'" cy="'+p.y+'" r=".42" fill="'+col+'" stroke="var(--paper)" stroke-width=".14"/>';
+  });
+  let ui='';
+  if(mode==='online'&&seat>=0&&seat!==null&&pickOf(st,seat)&&pickOf(st,seat)!=='crash'&&pickOf(st,seat)!=='wait'&&!st.over){
+    const p=st.players[seat],[dx,dy]=pickOf(st,seat).split(',').map(Number),tx=p.x+p.vx+dx,ty=p.y+p.vy+dy;
+    ui+='<line x1="'+p.x+'" y1="'+p.y+'" x2="'+tx+'" y2="'+ty+'" stroke="var(--p'+seat+')" stroke-width=".12" stroke-dasharray=".3 .2" opacity=".6"/><circle cx="'+tx+'" cy="'+ty+'" r=".3" fill="none" stroke="var(--p'+seat+')" stroke-width=".1" opacity=".6"/>';
+  }
+  if(ch>=0&&!replaying){
+    const p=st.players[ch],col='var(--p'+ch+')',ring=car?'#fff':'var(--paper)';
+    if(p.vx||p.vy)ui+='<line x1="'+p.x+'" y1="'+p.y+'" x2="'+(p.x+p.vx)+'" y2="'+(p.y+p.vy)+'" stroke="'+col+'" stroke-width=".08" stroke-dasharray=".25 .2" opacity=".55"/>';
+    if(sel)ui+='<line x1="'+p.x+'" y1="'+p.y+'" x2="'+sel.tx+'" y2="'+sel.ty+'" stroke="'+col+'" stroke-width=".14" stroke-dasharray=".35 .2"/>';
+    for(const k of cands){
+      if(k.ok)ui+='<circle cx="'+k.tx+'" cy="'+k.ty+'" r=".34" fill="'+(sel&&sel.tx===k.tx&&sel.ty===k.ty?col:ring)+'" stroke="'+col+'" stroke-width=".1"/><circle data-k="'+k.dx+','+k.dy+'" cx="'+k.tx+'" cy="'+k.ty+'" r=".55" fill="transparent" style="cursor:pointer"/>';
+      else ui+='<path d="M'+(k.tx-.2)+' '+(k.ty-.2)+'l.4 .4m0 -.4l-.4 .4" stroke="'+(car?'#fff':'var(--soft)')+'" stroke-width=".07" opacity=".7"/>';
+    }
+  }
+  svg.innerHTML='<defs>'+sc.defs+'</defs>'+sc.base+traces+(car?carSVG(0)+carSVG(1):'')+sc.tun+ui;
+}
+const drawnKeys=new Set();
+
+// ---------- écrans ----------
+let screen='home',setupMode='online',setupSel={type:'simple',circuit:'boucle',theme:''},podiumClosed='',unread=0;
+const ICON={
+  car:'<svg viewBox="-1.1 -.7 2.2 1.4" width="26" height="18" style="vertical-align:middle">'+'<path d="M-.7-.3Q-.2-.36.45-.24Q.78-.12.8 0Q.78.12.45.24Q-.2.36-.7.3Z" fill="currentColor"/><rect x="-.55" y="-.46" width=".34" height=".16" fill="currentColor"/><rect x="-.55" y=".3" width=".34" height=".16" fill="currentColor"/><rect x=".28" y="-.44" width=".3" height=".14" fill="currentColor"/><rect x=".28" y=".3" width=".3" height=".14" fill="currentColor"/></svg>',
+  zoom:'<svg viewBox="0 0 24 24" width="18" height="18" style="vertical-align:middle" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="10" cy="10" r="6"/><path d="M15 15l5 5M10 7v6M7 10h6"/></svg>',
+  play:'<svg viewBox="0 0 24 24" width="16" height="16" style="vertical-align:middle"><path d="M7 4l13 8-13 8Z" fill="currentColor"/></svg>',
+  chat:'<svg viewBox="0 0 24 24" width="18" height="18" style="vertical-align:middle" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M4 5h16v11H10l-5 4v-4H4Z"/></svg>'
+};
+$('vCar').innerHTML='<span>Vue </span>'+ICON.car;$('zoom').innerHTML='<span>Zoom </span>'+ICON.zoom;$('replay').innerHTML='<span>Revoir </span>'+ICON.play;$('chatJump').innerHTML=ICON.chat+'<b class="badge" id="unread" hidden></b>';
+function miniCar(i){return carSVG(i).replace('id="car'+i+'"','')}
+document.querySelectorAll('.mini0').forEach(e=>e.innerHTML=miniCar(0));document.querySelectorAll('.mini1').forEach(e=>e.innerHTML=miniCar(1));
+
+function show(name){
+  screen=name;['home','setup','game'].forEach(s=>$(s).hidden=s!==name);
+  if(name==='home')homeStart();else homeStop();
+  if(name==='setup')renderSetup();
+  render();try{window.scrollTo(0,0)}catch(e){}
+}
+function inProgress(st){return st&&!st.over&&st.round>0}
+function openMode(m){
+  mode=m;sel=null;confirmNew=false;
+  const st=m==='online'?online.state:local;
+  if(st&&(inProgress(st)||(st.over&&podiumClosed!==st.result+st.round)||(m==='online'&&online.exists&&st.round===0)))show('game');else{setupMode=m;show('setup')}
+}
+
+// ---------- accueil : circuit vu du ciel, deux voitures qui tournent ----------
+let homeRaf=null;
+function homeStart(){
+  const c=CIRCUITS.boucle,sc=scene(c,'foret',true,'h',false);
+  $('homeBg').setAttribute('viewBox','0 0 '+c.W+' '+c.H);
+  $('homeBg').innerHTML='<defs>'+sc.defs+'</defs>'+sc.base+carSVG(0).replace('id="car0"','id="hc0"')+carSVG(1).replace('id="car1"','id="hc1"')+sc.tun;
+  if(homeRaf||matchMedia('(prefers-reduced-motion: reduce)').matches){placeHome(c,4000);return}
+  const t0=performance.now();const step=now=>{placeHome(c,now-t0);homeRaf=requestAnimationFrame(step)};homeRaf=requestAnimationFrame(step);
+}
+function homeStop(){if(homeRaf)cancelAnimationFrame(homeRaf);homeRaf=null}
+function along(c,s,lane){
+  s=((s%c.L)+c.L)%c.L;const g=c.segs.find(q=>s>=q.s&&s<q.s+q.l)||c.segs[0],t=s-g.s;
+  return{x:g.a[0]+g.ux*t-g.uy*lane,y:g.a[1]+g.uy*t+g.ux*lane}
+}
+function placeHome(c,ms){
+  [[0,.0062,-1.3,0],[1,.0057,1.3,6]].forEach(([i,v,lane,off])=>{const el=document.getElementById('hc'+i);if(!el)return;
+    const s=off+ms*v+Math.sin(ms/1900+i*2)*2,a=along(c,s,lane),b=along(c,s+.6,lane),ang=Math.atan2(b.y-a.y,b.x-a.x)*180/Math.PI;
+    el.setAttribute('transform','translate('+a.x+' '+a.y+') rotate('+ang+')')});
+}
+
+// ---------- préparation ----------
+const LEVEL={boucle:'Facile',epingles:'Moyen',col:'Difficile',gorges:'Expert'};
+function renderSetup(){
+  $('sTitle').textContent=setupMode==='online'?'Course en ligne':'Deux pilotes, un écran';
+  $('tSimple').setAttribute('aria-pressed',setupSel.type==='simple');$('tGp').setAttribute('aria-pressed',setupSel.type==='gp');
+  const gp=setupSel.type==='gp';$('cardsH').textContent=gp?'Les 4 étapes du Grand Prix':'Circuit';
+  $('cards').innerHTML=(gp?GP_STAGES:Object.keys(CIRCUITS)).map((id,n)=>{const c=CIRCUITS[id],th=setupSel.theme||c.theme,sc=scene(c,th,true,'k'+id,false);
+    const info=[c.haz.length?c.haz.length+' piège'+(c.haz.length>1?'s':''):'sans piège',c.tunnels?'tunnels':'',c.ravine?'ravin':'',THEMES[th].name].filter(Boolean).join(' · ');
+    return'<button class="card" data-c="'+id+'" aria-pressed="'+(gp||setupSel.circuit===id)+'"'+(gp?' tabindex="-1"':'')+'><svg viewBox="0 0 '+c.W+' '+c.H+'" preserveAspectRatio="xMidYMid slice"><defs>'+sc.defs+'</defs>'+sc.base+sc.tun+'</svg>'+(gp?'<i>'+(n+1)+'</i>':'')+'<span class="lvl">'+LEVEL[id]+'</span><div><b>'+c.name+'</b><span>'+info+'</span></div></button>'}).join('');
+  $('themes').innerHTML=[['','Selon le circuit','conic-gradient(#5fae4e 0 25%,#bdb6a8 0 50%,#e6c184 0 75%,#a67b4f 0)']].concat(Object.entries(THEMES).map(([k,v])=>[k,v.name,v.ground])).map(([k,n,bg])=>'<button class="chip" data-t="'+k+'" aria-pressed="'+(setupSel.theme===k)+'"><i style="background:'+bg+'"></i>'+n+'</button>').join('');
+  const st=mode==='online'?online.state:local;
+  if(document.activeElement!==$('fN0')&&document.activeElement!==$('fN1')){$('fN0').value=st?st.players[0].name:DEFAULT_NAMES[0];$('fN1').value=st?st.players[1].name:DEFAULT_NAMES[1]}
+  const busy=inProgress(setupMode==='online'?online.state:local);
+  $('fGo').textContent=confirmNew?'Sûr ? La course en cours sera effacée':'Départ !';
+  $('fGo').disabled=setupMode==='online'&&(!online.loaded||online.readOnly);
+  $('sNote').textContent=setupMode==='online'?(online.readOnly?'Tu peux regarder, mais pas lancer de course : le jeu en ligne refuse l\'écriture.':busy?'Une course en ligne est en cours : la lancer à nouveau l\'effacera pour les deux pilotes.':'La course sera la même pour les deux pilotes, chacun sur son téléphone.'):'Vous jouerez chacun votre tour sur cet écran, sans regarder le coup de l\'autre.';
+}
+$('cards').addEventListener('click',e=>{const b=e.target.closest('.card');if(!b||setupSel.type==='gp')return;setupSel.circuit=b.dataset.c;renderSetup()});
+$('themes').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;setupSel.theme=b.dataset.t;renderSetup()});
+$('tSimple').onclick=()=>{setupSel.type='simple';renderSetup()};
+$('tGp').onclick=()=>{setupSel.type='gp';renderSetup()};
+$('sBack').onclick=()=>show('home');
+$('fGo').onclick=()=>{
+  mode=setupMode;const st=cur();
+  if(inProgress(st)&&!confirmNew){confirmNew=true;renderSetup();return}
+  confirmNew=false;
+  const names=[$('fN0').value.trim()||DEFAULT_NAMES[0],$('fN1').value.trim()||DEFAULT_NAMES[1]],th=setupSel.theme;
+  const gp=setupSel.type==='gp'?{stages:GP_STAGES.slice(),idx:0,pts:[0,0],hist:[],theme:th}:null;
+  const ns=newGame(gp?gp.stages[0]:setupSel.circuit,names,th,gp);ns.n=(st&&st.n||0)+1;
+  ns.msg=gp?'Grand Prix, étape 1 : '+CIRCUITS[ns.circuit].name+'.':'';
+  podiumClosed='';sel=null;
+  if(mode==='local')saveLocal(ns);else writeAll(ns);
+  show('game');
+};
+
+// ---------- rendu ----------
+function render(){
+  if(screen==='home'){
+    $('hOnline').hidden=!db;
+    const so=online.state,sl=local;
+    $('hOnlineS').textContent=!online.loaded?'connexion…':inProgress(so)?'reprendre · tour '+so.round:'';
+    $('hLocalS').textContent=inProgress(sl)?'reprendre · tour '+sl.round:'';
+    $('hNote').textContent=db?'Course n° '+(window.ROOM||'')+' : pour jouer à distance, envoie le lien de cette page à l\'autre pilote.':'Le jeu en ligne n\'est pas encore branché : jouez à deux sur cet écran.';
+    return;
+  }
+  if(screen==='setup'){renderSetup();return}
+  const st=cur(),c=CIRCUITS[st.circuit];
+  $('vCar').setAttribute('aria-pressed',view==='car');$('zoom').setAttribute('aria-pressed',zoom);
+  $('replay').hidden=st.round<1;
+  const ch=chooser(st),cands=ch>=0?candidates(st,ch):[],okc=cands.filter(k=>k.ok);
+  if(sel&&(ch<0||!okc.some(k=>k.tx===sel.tx&&k.ty===sel.ty)))sel=null;
+  document.documentElement.style.setProperty('--cur','var(--p'+Math.max(0,ch)+')');
+  drawBoard(st,cands,ch);
+  const key=st.circuit+'|'+st.players.map(p=>p.path.split(';')[0]).join('|');
+  if(view==='car'&&!replaying){
+    if(shown.key===key&&st.round===shown.round+1)animate(st,shown.round,st.round,900);
+    else if(!shown.anim)placeCars(st,st.round);
+  }
+  if(!replaying){if(shown.key===key&&st.round===shown.round+1&&mode==='online')ping('reveal');shown.key=key;shown.round=st.round}
+  $('hudCircuit').textContent=c.name;
+  $('round').textContent=[st.gp?'Grand Prix, étape '+(st.gp.idx+1)+'/'+st.gp.stages.length:'',THEMES[themeOf(st)].name,st.round?'tour '+st.round+(st.over?', arrivée':''):'sur la ligne de départ'].filter(Boolean).join(' · ');
+  // bandeau du tour
+  const t=$('turn'),names=st.players.map(p=>p.name);
+  let big,small='',col='var(--p'+Math.max(0,ch)+')';
+  if(mode==='online'&&!online.loaded){big='Connexion…';small=online.err||''}
+  else if(st.over){big='Arrivée !';small=st.result;col='var(--acc)'}
+  else if(ch>=0){
+    const o=1-ch,oPicked=!!pickOf(st,o);
+    big=mode==='local'?names[ch]+', à toi !':'À toi, '+names[ch];
+    small=st.round===0?'Premier coup : un carreau dans la direction de ton choix. ':'';
+    small+=mode==='local'?(ch===1?names[0]+' a choisi, son coup reste caché.':'Ensuite, passe l\'écran à '+names[1]+'.'):(oPicked?names[o]+' a déjà choisi.':names[o]+' choisit en même temps que toi.');
+  }
+  else if(mode==='online'&&seat===null){big='Qui conduit ?';small='Choisis ta voiture sur cet appareil.';col='var(--acc)'}
+  else if(mode==='online'&&seat>=0&&st.players[seat].skip>0){const n=st.players[seat].skip;big='Sortie de piste…';small='Tu passes encore '+n+' tour'+(n>1?'s':'')+'. '+names[1-seat]+' roule pendant ce temps.'}
+  else if(mode==='online'&&seat>=0){big='Coup envoyé !';small='On attend '+names[1-seat]+'. Les deux traits apparaîtront ensemble.'}
+  else{big='Tour '+(st.round+1);small=[0,1].map(i=>names[i]+(pickOf(st,i)?' a choisi':' réfléchit')).join(', ')+'.';col='var(--tx)'}
+  t.style.color=col;t.querySelector('b').textContent=big;t.querySelector('small').textContent=small;
+  const needSeat=mode==='online'&&online.loaded&&seat===null&&!online.readOnly;
+  $('seat').hidden=!needSeat;
+  if(needSeat)$('seatBtns').innerHTML=st.players.map((q,i)=>'<button class="btn" style="background:var(--p'+i+')" data-seat="'+i+'">'+esc(q.name)+'</button>').join('')+'<button class="btn ghost" data-seat="-1">Juste regarder</button>';
+  $('changeSeat').hidden=!(mode==='online'&&seat!==null);
+  $('play').hidden=ch<0;
+  if(ch>=0){
+    const p=st.players[ch];
+    $('pad').innerHTML=[-1,0,1].map(dy=>[-1,0,1].map(dx=>{const k=cands.find(q=>q.dx===dx&&q.dy===dy);const on=!!(k&&k.ok);const pr=!!(sel&&k&&sel.tx===k.tx&&sel.ty===k.ty);
+      return'<button data-k="'+dx+','+dy+'" '+(on?'':'disabled ')+'aria-pressed="'+pr+'" aria-label="Aller vers '+(p.vx+dx)+','+(p.vy+dy)+'">'+arrow(p.vx+dx,p.vy+dy)+'</button>'}).join('')).join('');
+    $('go').disabled=!sel;$('go').hidden=!okc.length;$('crash').hidden=!!okc.length;
+  }
+  $('change').hidden=!(mode==='online'&&seat>=0&&seat!==null&&!st.over&&pickOf(st,seat)&&pickOf(st,seat)!=='wait'&&!online.readOnly);
+  let m=st.msg||'';if(ch>=0&&!okc.length){const sp=Math.max(1,Math.round(Math.hypot(st.players[ch].vx,st.players[ch].vy)));m='Aucun point possible : sortie de piste ! À ta vitesse, ça coûte '+sp+' tour'+(sp>1?'s':'')+' sans jouer.'}
+  $('msg').textContent=m;
+  let status='';
+  if(mode==='online'){if(online.err)status=online.err;else if(online.loaded&&seat!==null)status=seat===-1?'Tu regardes la course.':'Tu conduis la voiture '+(seat===0?'rouge':'bleue')+' sur cet appareil.'}
+  else status='Deux pilotes sur cet écran : chacun son tour, sans regarder.';
+  $('status').textContent=status;
+  // pilotes
+  $('players').innerHTML='<h3>Pilotes</h3>'+st.players.map((q,i)=>{const v=Math.hypot(q.vx,q.vy),vr=String(Math.round(v*10)/10).replace('.',',');
+    const state=q.done?'arrivé':(st.over?'':(q.skip>0?'passe '+q.skip+' tour'+(q.skip>1?'s':''):(pickOf(st,i)?'a choisi':'réfléchit')));
+    return'<div class="pl" style="color:var(--p'+i+')"><svg viewBox="-1.1 -.7 2.2 1.4">'+miniCar(i)+'</svg><b style="color:var(--tx)">'+esc(q.name)+'</b><em>'+(state?state+' · ':'')+'vitesse '+vr+(q.crashes?' · '+q.crashes+' sortie'+(q.crashes>1?'s':''):'')+'</em><span class="gauge"><i style="width:'+Math.min(100,v/8*100)+'%"></i></span></div>'}).join('')+
+    (st.gp?'<div class="gpline"><span>Grand Prix</span><span>'+esc(st.players[0].name)+' '+(st.gp.pts||[0,0])[0]+' pt'+((st.gp.pts||[0,0])[0]>1?'s':'')+' · '+esc(st.players[1].name)+' '+(st.gp.pts||[0,0])[1]+' pt'+((st.gp.pts||[0,0])[1]>1?'s':'')+'</span></div>':'');
+  renderChat();
+  // podium
+  const pk=st.result+st.round,showP=st.over&&podiumClosed!==pk&&!replaying;
+  $('podium').hidden=!showP;
+  if(showP){
+    const [a,b]=st.players,w=a.done&&b.done?(Math.abs(a.finT-b.finT)<1e-9?-1:(a.finT<b.finT?0:1)):(a.done?0:1);
+    $('pTitle').textContent=w<0?'Égalité !':'Victoire de '+st.players[w].name;$('pTitle').style.color=w<0?'var(--acc)':'var(--p'+w+')';
+    $('pText').textContent=st.result;
+    $('pTable').innerHTML=st.gp?st.players.map((q,i)=>[q.name,(st.gp.pts||[0,0])[i],i]).sort((x,y)=>y[1]-x[1]).map((r,n)=>'<div style="color:var(--p'+r[2]+')"><span>'+(n+1)+'. '+esc(r[0])+'</span><span>'+r[1]+' pt'+(r[1]>1?'s':'')+'</span></div>').join(''):'';
+    const canNext=st.gp&&st.gp.idx<st.gp.stages.length-1&&(mode==='local'||(online.loaded&&!online.readOnly&&seat!==null&&seat>=0));
+    $('nextStage').hidden=!canNext;if(canNext)$('nextStage').textContent='Étape suivante : '+CIRCUITS[st.gp.stages[st.gp.idx+1]].name;
+  }
+}
+
+// ---------- actions ----------
+function pick(dx,dy){const st=cur(),ch=chooser(st);if(ch<0)return;const k=candidates(st,ch).find(q=>q.dx===dx&&q.dy===dy&&q.ok);if(!k)return;
+  if(sel&&sel.tx===k.tx&&sel.ty===k.ty){submitPick(ch,dx+','+dy);return}sel=k;render()}
+svg.addEventListener('click',e=>{const k=e.target.getAttribute&&e.target.getAttribute('data-k');if(k){const[a,b]=k.split(',').map(Number);pick(a,b)}});
+$('pad').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&!b.disabled){const[x,y]=b.dataset.k.split(',').map(Number);pick(x,y)}});
+$('go').onclick=()=>{const st=cur(),ch=chooser(st);if(sel&&ch>=0)submitPick(ch,sel.dx+','+sel.dy)};
+$('crash').onclick=()=>{const ch=chooser(cur());if(ch>=0)submitPick(ch,'crash')};
+$('change').onclick=async()=>{const s=clone(cur());if(s.over||!pickOf(s,seat))return;s.picks[seat]='';online.state=s;render();try{await docRef.update({picks:{[seat]:''}})}catch(e){writeErr(e)}};
+$('seatBtns').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;seat=+b.dataset.seat;store.set('cac-seat',String(seat));render()});
+$('changeSeat').onclick=()=>{seat=null;sel=null;store.set('cac-seat','');render()};
+$('nextStage').onclick=()=>{const st=cur();if(!st.over||!st.gp||st.gp.idx>=st.gp.stages.length-1)return;
+  const gp=clone(st.gp);gp.idx++;const ns=newGame(gp.stages[gp.idx],st.players.map(p=>p.name),gp.theme,gp);ns.n=(st.n||0)+1;
+  ns.msg='Grand Prix, étape '+(gp.idx+1)+' : '+CIRCUITS[ns.circuit].name+'.';if(mode==='local')saveLocal(ns);else writeAll(ns)};
+$('pClose').onclick=()=>{const st=cur();podiumClosed=st.result+st.round;render()};
+$('pReplay').onclick=()=>{const st=cur();podiumClosed=st.result+st.round;startReplay()};
+$('pNew').onclick=$('gNew').onclick=()=>{const st=cur();podiumClosed=st.result+st.round;setupMode=mode;show('setup')};
+$('gMenu').onclick=()=>show('home');
+$('hOnline').onclick=()=>openMode('online');
+$('hLocal').onclick=()=>openMode('local');
+$('hRules').onclick=$('gRules').onclick=()=>{$('rulesBox').hidden=false};
+$('rClose').onclick=()=>{$('rulesBox').hidden=true};
+$('zoom').onclick=()=>{zoom=!zoom;render()};
+$('vCar').onclick=()=>{view=view==='car'?'pen':'car';store.set('cac-view',view);if(view==='pen'){replaying=false;if(shown.anim)cancelAnimationFrame(shown.anim);shown.anim=null}render()};
+function startReplay(){const st=cur();view='car';store.set('cac-view',view);replaying=true;sel=null;render();placeCars(st,0);animate(st,0,st.round,Math.min(30000,st.round*650+400))}
+$('replay').onclick=startReplay;
+$('chatJump').onclick=()=>{unread=0;renderChat();$('chat').scrollIntoView({behavior:'smooth',block:'center'});setTimeout(()=>{try{$('chatIn').focus({preventScroll:true})}catch(e){}},400)};
+$('emo').innerHTML=['😀','😂','😎','😱','😤','🙈','👍','👏','❤️','🎉','🏁','🏎️','💨','💥'].map(e=>'<button type="button" aria-label="Ajouter '+e+'">'+e+'</button>').join('');
+$('emo').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const i=$('chatIn');i.value=(i.value+b.textContent).slice(0,300);i.focus()});
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){$('rulesBox').hidden=true}
+  if(screen!=='game'||/INPUT|SELECT/.test(e.target.tagName))return;
+  const st=cur(),ch=chooser(st);if(ch<0)return;
+  const m={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
+  if(m[e.key]){e.preventDefault();let dx=sel?sel.dx:0,dy=sel?sel.dy:0;dx=Math.max(-1,Math.min(1,dx+m[e.key][0]));dy=Math.max(-1,Math.min(1,dy+m[e.key][1]));const k=candidates(st,ch).find(q=>q.dx===dx&&q.dy===dy&&q.ok);if(k){sel=k;render()}}
+  if(e.key==='Enter'&&sel){e.preventDefault();submitPick(ch,sel.dx+','+sel.dy)}
+});
+
+// ---------- messagerie ----------
+let chatRef=null,chatMsgs=[],chatSeen=false;
+try{new IntersectionObserver(es=>{chatSeen=es[0].isIntersecting;if(chatSeen&&unread){unread=0;renderChat()}}).observe($('chat'))}catch(e){}
+function renderChat(){
+  const on=mode==='online'&&!!chatRef;$('chat').hidden=!on;$('chatJump').hidden=!on;
+  const u=$('unread');if(u){u.hidden=!unread;u.textContent=unread}
+  if(!chatMsgs.length)return;
+  const box=$('msgs'),atBottom=box.scrollHeight-box.scrollTop-box.clientHeight<40;
+  box.innerHTML=chatMsgs.map(m=>{const who=m.seat===0||m.seat===1?'var(--p'+m.seat+')':'var(--tx2)';const d=new Date(m.at);
+    return'<div class="bub'+(m.seat===seat&&seat!==null?' me':'')+'" style="--who:'+who+'"><b>'+esc(m.name||'Quelqu\'un')+'<time>'+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')+'</time></b>'+esc(m.text)+'</div>'}).join('');
+  if(atBottom||renderChat.first!==false){box.scrollTop=box.scrollHeight;renderChat.first=false}
+}
+function startChat(){
+  chatRef=db.collection('messages');renderChat();
+  chatRef.orderBy('at','desc').limit(80).onSnapshot(q=>{const prev=chatMsgs.length?chatMsgs[chatMsgs.length-1].at:null;chatMsgs=q.docs.map(d=>d.data()).filter(m=>m&&typeof m.text==='string'&&typeof m.at==='number').reverse();
+    const last=chatMsgs[chatMsgs.length-1];if(prev!==null&&last&&last.at>prev&&last.seat!==seat){ping('msg');if(!chatSeen)unread++}renderChat()},()=>{$('chatNote').hidden=false;$('chatNote').textContent='La messagerie ne répond pas pour le moment.'});
+}
+$('chatForm').addEventListener('submit',async e=>{
+  e.preventDefault();const text=$('chatIn').value.trim();if(!text||!chatRef)return;
+  const st=cur(),name=seat===0||seat===1?st.players[seat].name:'Spectateur';
+  $('chatIn').value='';$('chatGo').disabled=true;
+  try{await chatRef.add({text,name,seat:seat===null?-1:seat,at:Date.now()})}
+  catch(err){$('chatIn').value=text;$('chatNote').hidden=false;$('chatNote').textContent=err&&err.code==='invalid_argument'?'Message refusé par le jeu en ligne. Vérifie les règles Firebase.':'Message pas envoyé, réessaie.'}
+  $('chatGo').disabled=false;
+});
+
+// ---------- démarrage ----------
+function start(hot){
+  try{local=hot&&hot.local?hot.local:JSON.parse(store.get('cac-local')||'null')}catch(e){local=null}
+  if(!local||!CIRCUITS[local.circuit]||local.round===undefined)local=newGame('boucle',DEFAULT_NAMES);
+  if(hot&&hot.mode)mode=hot.mode;
+  window.claude?.hot?.snapshot?.(()=>({local,mode,screen}));
+  show(hot&&hot.screen?hot.screen:'home');
+  connect();
+}
+async function connect(){
+  const c=window.claude;
+  try{db=c&&c.use?await c.use('db'):null}catch(e){db=null}
+  if(!db){if(mode==='online')mode='local';render();return}
+  docRef=db.doc('parties/courante');
+  startChat();
+  const timer=setTimeout(()=>{if(!online.loaded){online.err='La course en ligne ne répond pas encore. Vérifie ta connexion.';render()}},10000);
+  docRef.onSnapshot(snap=>{
+    if(!snap.metadata.fromCache){clearTimeout(timer);if(online.err.startsWith('La course en ligne'))online.err=''}
+    const d=snap.exists?snap.data():null;
+    const s=d&&CIRCUITS[d.circuit]&&Array.isArray(d.players)&&d.round!==undefined?clone(d):null;
+    online.state=s;online.exists=!!s;online.loaded=true;
+    if(s&&!s.over&&!online.readOnly&&seat!==null&&seat>=0&&[0,1].every(j=>pickOf(s,j))){
+      const k=s.round+':'+s.n;if(resolvedKey!==k){resolvedKey=k;writeAll(resolve(s));return}
+    }
+    render();
+  },e=>{clearTimeout(timer);online.loaded=true;online.err='La course en ligne est inaccessible pour le moment.';if(e&&e.code==='revoked')online.readOnly=true;render()});
+}
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+
+<script>
+// Inviter l'autre pilote (partage du lien), et installation sur l'écran d'accueil
+(function(){
+  const b=document.getElementById('hShare');
+  if(window.FIREBASE_CONFIG&&b){b.hidden=false;b.onclick=async()=>{const url=location.href;
+    try{if(navigator.share){await navigator.share({title:'Course au crayon',text:'On fait une course ?',url});return}}catch(e){return}
+    try{await navigator.clipboard.writeText(url);document.getElementById('hShareS').textContent='lien copié !'}catch(e){document.getElementById('hShareS').textContent=url}}}
+  if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+})();
+</script>
+</body>
+</html>
