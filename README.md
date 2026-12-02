@@ -1,5 +1,7 @@
 # Course au crayon
 
+## [▶ Jouer maintenant](https://m4t1c34.github.io/Course-au-crayon/)
+
 Le jeu de course sur papier quadrillé, à deux, chacun sur son téléphone.
 
 - On choisit son coup en même temps, puis on découvre les deux traits ensemble.
