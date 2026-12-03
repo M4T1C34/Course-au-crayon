@@ -185,6 +185,11 @@ input{font:16px Nunito,sans-serif;padding:8px 10px;border:1px solid var(--ln);bo
 .sw .mdl{width:auto;border-radius:999px;padding:0 10px;background:var(--pan2);font-size:13px;font-weight:700;border-color:var(--ln);box-shadow:none}
 .sw .mdl[aria-pressed=true]{border-color:var(--acc);outline:0}
 .dinfo{grid-column:1/-1;margin:0;font-size:13px;color:var(--tx2)}
+.known{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px}.known:empty{display:none}
+.known button{border:1px solid var(--ln);background:var(--pan2);color:var(--tx);border-radius:999px;padding:6px 12px;font:700 13px Nunito,sans-serif;cursor:pointer}
+.known button[aria-pressed=true]{border-color:var(--acc);background:var(--acc);color:#1a1500}
+.drv.wait{grid-template-columns:auto minmax(0,1fr);border-style:dashed}.drv.wait>span{font-size:26px;width:44px;text-align:center}.drv.wait b{display:block;font-size:15px}
+.join{display:grid;gap:8px;margin-top:10px}.join label{display:grid;gap:4px;font-size:13px;color:var(--tx2)}
 .plHead{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
 .plHead svg{width:120px;height:76px;background:var(--pan);border:1px solid var(--ln);border-radius:14px}
 .plHead h3{margin:0 0 6px;font-size:34px}
@@ -276,9 +281,10 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--acc)}
     <div><h3>Décor</h3><div class="chips" id="themes"></div></div>
     <div><h3>Pilotes</h3>
       <div class="drivers">
-        <div class="drv"><svg viewBox="-1.1 -.7 2.2 1.4" id="dPrev0"></svg><label>Pilote 1<input id="fN0" maxlength="16" list="profNames" placeholder="Prénom" autocomplete="off"></label><div class="sw" id="dSw0"></div><p class="dinfo" id="dInfo0"></p></div>
-        <div class="drv"><svg viewBox="-1.1 -.7 2.2 1.4" id="dPrev1"></svg><label>Pilote 2<input id="fN1" maxlength="16" list="profNames" placeholder="Prénom" autocomplete="off"></label><div class="sw" id="dSw1"></div><p class="dinfo" id="dInfo1"></p></div>
-      </div><datalist id="profNames"></datalist>
+        <div class="drv"><svg viewBox="-1.1 -.7 2.2 1.4" id="dPrev0"></svg><label><span id="dLab0">Pilote 1</span><input id="fN0" maxlength="16" placeholder="Prénom" autocomplete="off"></label><div class="known" id="dK0"></div><div class="sw" id="dSw0"></div><p class="dinfo" id="dInfo0"></p></div>
+        <div class="drv" id="drv1"><svg viewBox="-1.1 -.7 2.2 1.4" id="dPrev1"></svg><label>Pilote 2<input id="fN1" maxlength="16" placeholder="Prénom" autocomplete="off"></label><div class="known" id="dK1"></div><div class="sw" id="dSw1"></div><p class="dinfo" id="dInfo1"></p></div>
+        <div class="drv wait" id="drvWait" hidden><span aria-hidden="true">📨</span><div><b>L'autre pilote</b><p class="dinfo">Il écrira son prénom et choisira sa voiture en ouvrant le lien que tu lui envoies.</p></div></div>
+      </div>
     </div>
     <div><button class="cta" id="fGo">Départ !</button><p class="hint" id="sNote"></p></div>
   </div>
@@ -316,7 +322,10 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--acc)}
       </div>
       <div class="panel">
         <div class="turn" id="turn"><span class="dot"></span><div><b>Chargement…</b><small></small></div></div>
-        <div class="seat" id="seat" hidden><div class="row" id="seatBtns"></div></div>
+        <div class="seat" id="seat" hidden>
+          <form class="join" id="joinBox" hidden><label>Ton prénom<input id="jName" maxlength="16" placeholder="Prénom" autocomplete="given-name"></label><div class="known" id="jKnown"></div><button class="btn" id="jGo">Je prends le volant</button><p class="msg" id="jMsg"></p></form>
+          <div class="row" id="seatBtns"></div>
+        </div>
         <div class="endActs" id="endActs" hidden><button class="btn" id="eNew">Nouvelle course</button><button class="btn ghost" id="eMenu">Menu</button></div>
         <button class="btn invite" id="gShare" hidden>📨 Inviter l'autre pilote <small id="gShareS">envoyer le lien</small></button>
         <div class="play" id="play" hidden>
@@ -619,6 +628,7 @@ function resolveSolo(st,i,pk){
 // En ligne, chaque pilote écrit son parcours à part (solo.0 et solo.1) : on le remet dans la course
 function normalize(s){
   if(s.style==='solo'&&s.solo){for(const k of[0,1])if(s.solo[k]&&s.solo[k].path)s.players[k]=s.solo[k];s.round=Math.max(...s.players.map(movesOf))}
+  if(s.names)for(const k of[0,1])if(s.names[k]&&s.players[k])s.players[k].name=String(s.names[k]).slice(0,16);
   return s;
 }
 
@@ -1047,6 +1057,7 @@ function show(name){
   if(name==='pilots')renderPilots();
   render();try{window.scrollTo(0,0)}catch(e){}
 }
+function openSeat(st){if(!st||!st.join||st.over)return -1;const j=[0,1].find(k=>st.join[k]);return j===undefined?-1:j}
 function inProgress(st){return st&&!st.over&&st.round>0}
 // Une course finie déjà vue ne revient plus : on passe à la préparation d'une nouvelle course
 const overKey=st=>(st.id||'')+'|'+st.result+'|'+st.round;
@@ -1134,13 +1145,17 @@ function renderSetup(){
 // Les pilotes : prénom, couleur et voiture (parmi celles achetées au garage)
 function renderDrivers(){
   const profs=allProfiles(),D=setupSel.drivers;
-  $('profNames').innerHTML=Object.values(profs).map(p=>'<option value="'+esc(p.name)+'">').join('');
+  const on=setupMode==='online';
+  $('dLab0').textContent=on?'Ton prénom':'Pilote 1';$('drv1').hidden=on;$('drvWait').hidden=!on;
+  const plist=Object.values(profs).sort((a,b)=>(b.stats.races||0)-(a.stats.races||0)).slice(0,8);
+  [0,1].forEach(i=>{const me=profKey(D[i].name),other=profKey(D[1-i].name);
+    $('dK'+i).innerHTML=plist.filter(p=>on&&i===0||profKey(p.name)!==other).map(p=>'<button type="button" data-i="'+i+'" data-n="'+esc(p.name)+'" aria-pressed="'+(profKey(p.name)===me)+'">'+esc(p.name)+'</button>').join('')});
   setCols(D[0].col,D[1].col);
   [0,1].forEach(i=>{const d=D[i],o=D[1-i],p=profs[profKey(d.name)];
     if(document.activeElement!==$('fN'+i))$('fN'+i).value=d.name;
     $('dPrev'+i).innerHTML=carSVG(i,Object.assign({},d,{ini:d.name.trim().slice(0,1).toUpperCase()}),false);
     const cols=p?p.owned.col:FREE_COLS,cars=p?p.owned.car:['formule'];
-    $('dSw'+i).innerHTML=cols.map(k=>'<button type="button" data-i="'+i+'" data-col="'+k+'" style="background:'+COLORS[k].v+'" aria-pressed="'+(d.col===k)+'" aria-label="'+COLORS[k].n+'"'+(o.col===k?' disabled title="Déjà prise par l\'autre pilote"':'')+'></button>').join('')+
+    $('dSw'+i).innerHTML=cols.map(k=>'<button type="button" data-i="'+i+'" data-col="'+k+'" style="background:'+COLORS[k].v+'" aria-pressed="'+(d.col===k)+'" aria-label="'+COLORS[k].n+'"'+(o.col===k&&!on?' disabled title="Déjà prise par l\'autre pilote"':'')+'></button>').join('')+
       (cars.length>1?cars.map(k=>'<button type="button" class="mdl" data-i="'+i+'" data-car="'+k+'" aria-pressed="'+(d.car===k)+'">'+CARS[k].n+'</button>').join(''):'');
     $('dInfo'+i).textContent=p?p.credits+' crédits · '+p.stats.races+' course'+(p.stats.races>1?'s':'')+' · plus de couleurs et de voitures dans Pilotes et garage':(d.name.trim()?'Nouveau pilote : 50 crédits offerts pour le garage.':'Écris un prénom pour garder ses statistiques et gagner des crédits.');
   });
@@ -1150,6 +1165,7 @@ function renderDrivers(){
   if(p)Object.assign(d,ownedLook(p,p.look));else{if(!FREE_COLS.includes(d.col))d.col=FREE_COLS[i];d.car='formule';d.deco='none'}
   if(d.col===D[1-i].col)d.col=(p?p.owned.col:FREE_COLS).find(k=>k!==D[1-i].col)||d.col;
   renderDrivers()}));
+['dK0','dK1'].forEach((id,i)=>$(id).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;$('fN'+i).value=b.dataset.n;$('fN'+i).dispatchEvent(new Event('input'))}));
 ['dSw0','dSw1'].forEach(id=>$(id).addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;
   const i=+b.dataset.i,d=setupSel.drivers[i];if(b.dataset.col)d.col=b.dataset.col;if(b.dataset.car)d.car=b.dataset.car;
   const p=getProfile(d.name);if(p){p.look=Object.assign(p.look,{col:d.col,car:d.car});saveProfile(p)}renderDrivers()}));
@@ -1164,13 +1180,15 @@ $('fGo').onclick=()=>{
   mode=setupMode;const st=cur();
   if(inProgress(st)&&!confirmNew){confirmNew=true;renderSetup();return}
   confirmNew=false;
-  const names=[0,1].map(i=>$('fN'+i).value.trim()||DEFAULT_NAMES[i]),th=setupSel.theme,style=setupSel.style;
+  const on=mode==='online',names=[0,1].map(i=>on&&i===1?DEFAULT_NAMES[1]:$('fN'+i).value.trim()||DEFAULT_NAMES[i]),th=setupSel.theme,style=setupSel.style;
   const looks=setupSel.drivers.map(d=>({col:d.col,car:d.car||'formule',deco:d.deco||'none'}));
+  if(on)looks[1]={col:'bleu',car:'formule',deco:'none'};
   if(looks[0].col===looks[1].col)looks[1].col=FREE_COLS.find(k=>k!==looks[0].col);
-  names.forEach((n,i)=>ensureProfile(n,looks[i]));
-  store.set('cac-last',JSON.stringify({names:[0,1].map(i=>$('fN'+i).value.trim()),style}));
+  names.forEach((n,i)=>{if(!(on&&i===1))ensureProfile(n,looks[i])});
+  store.set('cac-last',JSON.stringify({names:[$('fN0').value.trim(),on?(lastSetup.names||[])[1]||'':$('fN1').value.trim()],style}));
   const G=GP_SETS[setupSel.gpSet],gp=setupSel.type==='gp'?{name:G.name,stages:G.stages.slice(),idx:0,pts:[0,0],hist:[],theme:th}:null;
   const ns=newGame(gp?gp.stages[0]:setupSel.circuit,names,th,gp,{style,looks});ns.n=(st&&st.n||0)+1;
+  if(on){ns.join={1:true};seat=0;store.set('cac-seat','0');store.set('cac-me',names[0])}
   ns.msg=[gp?gp.name+', étape 1 : '+CIRCUITS[ns.circuit].name+'.':'',style==='solo'?(mode==='local'?names[0]+' commence. '+names[1]+', ne regarde pas l\'écran !':'Chacun fait son parcours à son rythme.'):''].filter(Boolean).join(' ');
   podiumClosed='';sel=null;handoff='';
   if(mode==='local')saveLocal(ns);else writeAll(ns);
@@ -1342,14 +1360,21 @@ function render(){
   else if(mode==='online'&&seat>=0&&st.players[seat].skip>0){const n=st.players[seat].skip;big='Sortie de piste…';small='Tu passes encore '+n+' tour'+(n>1?'s':'')+'. '+names[1-seat]+' roule pendant ce temps.'}
   else if(mode==='online'&&seat>=0){big='Coup envoyé !';small='On attend '+names[1-seat]+'. Les deux traits apparaîtront ensemble.'}
   else{big='Tour '+(st.round+1);small=[0,1].map(i=>names[i]+(pickOf(st,i)?' a choisi':' réfléchit')).join(', ')+'.';col='var(--tx)'}
+  const os=mode==='online'&&!archived?openSeat(st):-1;
+  if(os>=0&&online.loaded){if(seat===null||seat===os){big='Bienvenue !';small=names[1-os]+' t\'invite à une course. Écris ton prénom pour prendre le volant.';col='var(--acc)'}
+    else small=(st.round===0&&ch>=0?'Premier coup : un carreau dans la direction de ton choix. ':'')+'L\'autre pilote n\'a pas encore rejoint : envoie-lui le lien.'}
   t.style.color=col;t.querySelector('b').textContent=big;t.querySelector('small').textContent=small;
-  const needSeat=mode==='online'&&online.loaded&&seat===null&&!online.readOnly&&!archived;
+  const needSeat=mode==='online'&&online.loaded&&(seat===null||os>=0&&seat===os)&&!online.readOnly&&!archived;
+  if($('joinBox').hidden&&needSeat&&os>=0&&!$('jName').value){const me=store.get('cac-me')||'';if(me&&profKey(me)!==profKey(names[1-os]))$('jName').value=me}
+  $('joinBox').hidden=!(needSeat&&os>=0);if(os>=0)$('jGo').style.background='var(--p'+os+')';
+  if(needSeat&&os>=0)$('jKnown').innerHTML=Object.values(allProfiles()).filter(p=>profKey(p.name)!==profKey(names[1-os])).sort((a,b)=>(b.stats.races||0)-(a.stats.races||0)).slice(0,6).map(p=>'<button type="button" data-n="'+esc(p.name)+'" aria-pressed="'+(profKey(p.name)===profKey($('jName').value))+'">'+esc(p.name)+'</button>').join('');
   $('seat').hidden=!needSeat;
-  if(needSeat)$('seatBtns').innerHTML=st.players.map((q,i)=>'<button class="btn" style="background:var(--p'+i+')" data-seat="'+i+'">'+esc(q.name)+'</button>').join('')+'<button class="btn ghost" data-seat="-1">Juste regarder</button>';
+  if(needSeat&&os>=0)$('seatBtns').innerHTML='<button class="btn ghost" data-seat="'+(1-os)+'">Je suis '+esc(names[1-os])+'</button><button class="btn ghost" data-seat="-1">Juste regarder</button>';
+  else if(needSeat)$('seatBtns').innerHTML=st.players.map((q,i)=>'<button class="btn" style="background:var(--p'+i+')" data-seat="'+i+'">'+esc(q.name)+'</button>').join('')+'<button class="btn ghost" data-seat="-1">Juste regarder</button>';
   $('changeSeat').hidden=!(mode==='online'&&seat!==null&&!archived);
   $('endActs').hidden=!st.over;$('eMenu').textContent=archived?'Mes courses':'Menu';
   $('ana').hidden=!st.over;if(st.over)anaUI(st);
-  $('gShare').hidden=!(mode==='online'&&window.FIREBASE_CONFIG&&!st.over&&!archived);$('gShare').classList.toggle('ghost',st.round>0);
+  $('gShare').hidden=!(mode==='online'&&window.FIREBASE_CONFIG&&!st.over&&!archived);$('gShare').classList.toggle('ghost',st.round>0&&os<0);
   $('play').hidden=ch<0;
   if(ch>=0){
     const p=st.players[ch];
@@ -1368,7 +1393,7 @@ function render(){
   $('players').innerHTML='<h3>Pilotes</h3>'+st.players.map((q,i)=>{const v=Math.hypot(q.vx,q.vy),vr=String(Math.round(v*10)/10).replace('.',',');
     const secret=solo&&!st.over&&(mode==='local'?i!==ch:i!==seat);
     const state=q.done?'arrivé':(st.over?'':(solo?'en course':(q.skip>0?'passe '+q.skip+' tour'+(q.skip>1?'s':''):(pickOf(st,i)?'a choisi':'réfléchit'))));
-    return'<div class="pl" style="color:var(--p'+i+')"><svg viewBox="-1.1 -.7 2.2 1.4">'+miniCar(i,lookOf(st,i))+'</svg><b style="color:var(--tx)">'+esc(q.name)+'</b><em>'+(secret?state+' · parcours secret':(state?state+' · ':'')+(solo?movesOf(q)+' coup'+(movesOf(q)>1?'s':'')+' · ':'')+'vitesse '+vr+(q.crashes?' · '+q.crashes+' sortie'+(q.crashes>1?'s':''):''))+'</em><span class="gauge"><i style="width:'+(secret?0:Math.min(100,v/8*100))+'%"></i></span></div>'}).join('')+
+    return'<div class="pl" style="color:var(--p'+i+')"><svg viewBox="-1.1 -.7 2.2 1.4">'+miniCar(i,lookOf(st,i))+'</svg><b style="color:var(--tx)">'+(mode==='online'&&!archived&&openSeat(st)===i?'L\'invité <small class="hint">pas encore là</small>':esc(q.name))+'</b><em>'+(secret?state+' · parcours secret':(state?state+' · ':'')+(solo?movesOf(q)+' coup'+(movesOf(q)>1?'s':'')+' · ':'')+'vitesse '+vr+(q.crashes?' · '+q.crashes+' sortie'+(q.crashes>1?'s':''):''))+'</em><span class="gauge"><i style="width:'+(secret?0:Math.min(100,v/8*100))+'%"></i></span></div>'}).join('')+
     (st.gp?'<div class="gpline"><span>Grand Prix</span><span>'+esc(st.players[0].name)+' '+(st.gp.pts||[0,0])[0]+' pt'+((st.gp.pts||[0,0])[0]>1?'s':'')+' · '+esc(st.players[1].name)+' '+(st.gp.pts||[0,0])[1]+' pt'+((st.gp.pts||[0,0])[1]>1?'s':'')+'</span></div>':'');
   renderChat();
   // passage du téléphone (chacun son parcours, sur un écran)
@@ -1398,12 +1423,25 @@ $('pad').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&!
 $('go').onclick=()=>{const st=cur(),ch=chooser(st);if(sel&&ch>=0)submitPick(ch,sel.dx+','+sel.dy)};
 $('crash').onclick=()=>{const ch=chooser(cur());if(ch>=0)submitPick(ch,'crash')};
 $('change').onclick=async()=>{const s=clone(cur());if(s.over||!pickOf(s,seat))return;s.picks[seat]='';online.state=s;render();try{await docRef.update({picks:{[seat]:''}})}catch(e){writeErr(e)}};
-$('seatBtns').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;seat=+b.dataset.seat;store.set('cac-seat',String(seat));
+$('seatBtns').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;seat=+b.dataset.seat;store.set('cac-seat',String(seat));store.set('cac-me',seat>=0?cur().players[seat].name:'');
   // ma voiture du garage dans la course en ligne
   const st=cur();if(seat>=0&&docRef){const p=ensureProfile(st.players[seat].name,lookOf(st,seat));if(p){const l=ownedLook(p,p.look),c0=lookOf(st,seat);
     if((l.col!==c0.col||l.car!==c0.car||l.deco!==c0.deco)&&l.col!==lookOf(st,1-seat).col)docRef.update({looks:{[seat]:{col:l.col,car:l.car,deco:l.deco}}}).catch(()=>{})}}
   render()});
-$('changeSeat').onclick=()=>{seat=null;sel=null;store.set('cac-seat','');render()};
+$('jKnown').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;$('jName').value=b.dataset.n;render()});
+$('joinBox').addEventListener('submit',e=>{e.preventDefault();
+  const st=cur(),j=openSeat(st),name=$('jName').value.trim();if(j<0||!docRef)return;
+  if(!name){$('jMsg').textContent='Écris ton prénom pour commencer.';$('jName').focus();return}
+  if(profKey(name)===profKey(st.players[1-j].name)||DEFAULT_NAMES.map(profKey).includes(profKey(name))){$('jMsg').textContent='Choisis un autre prénom que celui de l\'autre pilote.';return}
+  const o=lookOf(st,1-j),p=ensureProfile(name,{col:j?'bleu':'rouge'}),l=p?ownedLook(p,p.look):{col:FREE_COLS[j],car:'formule',deco:'none'};
+  if(l.col===o.col)l.col=(p?p.owned.col:FREE_COLS).find(k=>k!==o.col)||FREE_COLS.find(k=>k!==o.col);
+  const look={col:l.col,car:l.car||'formule',deco:l.deco||'none'};
+  seat=j;store.set('cac-seat',String(j));store.set('cac-me',name);$('jMsg').textContent='';
+  const s=clone(st);s.names=Object.assign({},s.names,{[j]:name});s.looks=Object.assign({},s.looks,{[j]:look});s.join=Object.assign({},s.join,{[j]:false});s.players[j].name=name;
+  online.state=s;render();
+  docRef.update({names:{[j]:name},looks:{[j]:look},join:{[j]:false}}).catch(writeErr);
+});
+$('changeSeat').onclick=()=>{seat=null;sel=null;store.set('cac-seat','');store.set('cac-me','');render()};
 $('nextStage').onclick=()=>{const st=cur();if(!st.over||!st.gp||st.gp.idx>=st.gp.stages.length-1)return;
   const gp=clone(st.gp);gp.idx++;const ns=newGame(gp.stages[gp.idx],st.players.map(p=>p.name),gp.theme,gp,{style:st.style,looks:[0,1].map(i=>{const l=lookOf(st,i);return{col:l.col,car:l.car,deco:l.deco}})});ns.n=(st.n||0)+1;
   ns.msg=(gp.name||'Grand Prix')+', étape '+(gp.idx+1)+' : '+CIRCUITS[ns.circuit].name+'.';handoff='';if(mode==='local')saveLocal(ns);else writeAll(ns)};
@@ -1595,6 +1633,9 @@ async function connect(){
     const d=snap.exists?snap.data():null;
     const s=d&&CIRCUITS[d.circuit]&&Array.isArray(d.players)&&d.round!==undefined?normalize(clone(d)):null;
     online.state=s;online.exists=!!s;online.loaded=true;
+    // la place de cet appareil suit le prénom de son pilote (nouvelle course, étape de Grand Prix, invité)
+    const me=store.get('cac-me')||'';
+    if(s&&me&&seat!==-1){const k=s.players.findIndex(p=>profKey(p.name)===profKey(me)),ns=k>=0?k:null;if(ns!==seat){seat=ns;sel=null;store.set('cac-seat',ns===null?'':String(ns))}}
     if(s&&s.style==='solo'&&!s.over&&!online.readOnly&&seat!==null&&seat>=0&&s.players.every(p=>p.done)){
       const k='solo:'+s.id;if(resolvedKey!==k){resolvedKey=k;const r=clone(s),notes=[];finishRace(r,notes);r.msg=notes.join(' ');writeAll(r);return}
     }
