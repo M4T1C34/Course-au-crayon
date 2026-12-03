@@ -200,6 +200,18 @@ input{font:16px Nunito,sans-serif;padding:8px 10px;border:1px solid var(--ln);bo
 .legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
 .form{display:flex;gap:4px;flex-wrap:wrap}
 .form i{font-style:normal;width:28px;height:28px;border-radius:7px;display:grid;place-items:center;font-weight:900;font-size:13px}
+.endActs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.ana{display:grid;gap:8px}
+.anaTop{display:flex;justify-content:space-between;align-items:baseline;gap:10px}.anaTop b{font-size:15px}.anaTop span{color:var(--tx2);font-size:14px;font-variant-numeric:tabular-nums}
+.ana input[type=range]{height:28px}
+.anaBtns{display:flex;gap:6px}.anaBtns .tool{flex:1}.anaBtns .anaGo{flex:1.6;background:var(--acc);color:#1a1500;border-color:var(--acc)}
+.anaInfo{display:grid;gap:4px;font-size:14px}.anaInfo div{display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:8px;align-items:center}
+.anaInfo i{width:10px;height:10px;border-radius:50%}.anaInfo span{color:var(--tx2)}.anaInfo em{font-style:normal;font-weight:800;color:var(--tx)}
+.races{display:grid;gap:8px;margin-top:10px}
+.race{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:12px;align-items:center;text-align:left;background:var(--bg);border:1px solid var(--ln);border-radius:12px;padding:10px 12px;cursor:pointer;color:var(--tx);font:inherit}
+.race b{display:block}.race small{color:var(--tx2);font-size:13px}.race .n{font-weight:800;font-variant-numeric:tabular-nums}.race .go{color:var(--acc);font-size:18px}
+.race .rr{font-style:normal;width:28px;height:28px;border-radius:7px;display:grid;place-items:center;font-weight:900;font-size:13px;color:#fff}
+.rr.V{background:#1f7a46}.rr.N{background:#5b6273}.rr.D{background:#a3283a}
 .form .V{background:#1f7a46;color:#fff}.form .N{background:#5b6273;color:#fff}.form .D{background:#a3283a;color:#fff}
 .tbl{width:100%;border-collapse:collapse;font-size:14px}
 .tbl th{text-align:left;color:var(--tx2);font-weight:700;padding:6px 8px;border-bottom:1px solid var(--ln);white-space:nowrap}
@@ -296,9 +308,16 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--acc)}
   <div class="gameGrid pad-x">
     <div class="sheet" id="sheet"><svg id="board" role="img" aria-label="Le circuit et les deux voitures"></svg></div>
     <aside class="side">
+      <div class="panel ana" id="ana" hidden>
+        <div class="anaTop"><b>Analyse de la course</b><span id="anaLab"></span></div>
+        <input type="range" id="anaT" min="0" max="1" step="0.01" value="1" aria-label="Moment de la course">
+        <div class="anaBtns"><button class="tool" id="anaPrev" aria-label="Tour précédent">−1</button><button class="tool anaGo" id="anaPlay" aria-label="Lecture"></button><button class="tool" id="anaNext" aria-label="Tour suivant">+1</button><button class="tool" id="anaSpd" aria-label="Vitesse de lecture">×1</button></div>
+        <div class="anaInfo" id="anaInfo"></div>
+      </div>
       <div class="panel">
         <div class="turn" id="turn"><span class="dot"></span><div><b>Chargement…</b><small></small></div></div>
         <div class="seat" id="seat" hidden><div class="row" id="seatBtns"></div></div>
+        <div class="endActs" id="endActs" hidden><button class="btn" id="eNew">Nouvelle course</button><button class="btn ghost" id="eMenu">Menu</button></div>
         <button class="btn invite" id="gShare" hidden>📨 Inviter l'autre pilote <small id="gShareS">envoyer le lien</small></button>
         <div class="play" id="play" hidden>
           <div class="pad" id="pad"></div>
@@ -609,7 +628,16 @@ let local=null,seat=null,sel=null,confirmNew=false,resolvedKey='',zoom=window.in
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
 seat=store.get('cac-seat');seat=seat===null||seat===''?null:+seat;
 if(store.get('cac-view')==='car')view='car';
-function cur(){return mode==='online'?(online.state||newGame('boucle',DEFAULT_NAMES)):local}
+let archived=null;
+function cur(){if(archived)return archived;return mode==='online'?(online.state||newGame('boucle',DEFAULT_NAMES)):local}
+// Courses terminées gardées sur l'appareil (les 40 dernières), pour les revoir et les analyser
+function savedRaces(){try{const L=JSON.parse(store.get('cac-races')||'[]');return Array.isArray(L)?L.filter(r=>r&&r.st&&CIRCUITS[r.st.circuit]):[]}catch(e){return[]}}
+function archiveRace(st){
+  if(!st.over||!st.id)return;const L=savedRaces();if(L.some(r=>r.st.id===st.id&&r.st.result===st.result))return;
+  const o=clone(st);delete o.solo;delete o.picks;
+  let N=[{at:Date.now(),st:o}].concat(L.filter(r=>r.st.id!==st.id)).slice(0,40);
+  for(;N.length;N=N.slice(0,-1)){try{localStorage.setItem('cac-races',JSON.stringify(N));return}catch(e){}}
+}
 // Sons et vibrations (après un premier geste sur la page)
 let actx=null;
 document.addEventListener('pointerdown',()=>{try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();if(actx.state==='suspended')actx.resume()}catch(e){}},{passive:true});
@@ -862,7 +890,8 @@ function animate(st,from,to,ms){
   shown.anim=requestAnimationFrame(step);
 }
 let replaying=false;
-function afterReplay(){if(replaying){replaying=false;render()}}
+const ana={t:null,play:false,spd:1,raf:0,podium:false,id:null},SPEEDS=[.5,1,2,4];
+function afterReplay(){}
 
 // Le décor complet d'un circuit (sol, piste, pièges, décors, tunnels), réutilisé par le plateau, l'accueil et les aperçus
 function scene(c,th,car,pf,grid){
@@ -1001,6 +1030,7 @@ const ICON={
   car:'<svg viewBox="-1.1 -.7 2.2 1.4" width="26" height="18" style="vertical-align:middle">'+'<path d="M-.7-.3Q-.2-.36.45-.24Q.78-.12.8 0Q.78.12.45.24Q-.2.36-.7.3Z" fill="currentColor"/><rect x="-.55" y="-.46" width=".34" height=".16" fill="currentColor"/><rect x="-.55" y=".3" width=".34" height=".16" fill="currentColor"/><rect x=".28" y="-.44" width=".3" height=".14" fill="currentColor"/><rect x=".28" y=".3" width=".3" height=".14" fill="currentColor"/></svg>',
   zoom:'<svg viewBox="0 0 24 24" width="18" height="18" style="vertical-align:middle" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="10" cy="10" r="6"/><path d="M15 15l5 5M10 7v6M7 10h6"/></svg>',
   play:'<svg viewBox="0 0 24 24" width="16" height="16" style="vertical-align:middle"><path d="M7 4l13 8-13 8Z" fill="currentColor"/></svg>',
+  pause:'<svg viewBox="0 0 24 24" width="16" height="16" style="vertical-align:middle"><path d="M6 4h4v16H6ZM14 4h4v16h-4Z" fill="currentColor"/></svg>',
   snd:'<svg viewBox="0 0 24 24" width="18" height="18" style="vertical-align:middle" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4Z" fill="currentColor"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/></svg>',
   mute:'<svg viewBox="0 0 24 24" width="18" height="18" style="vertical-align:middle" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4Z" fill="currentColor"/><path d="M17 9l5 6M22 9l-5 6"/></svg>',
   gear:'<svg viewBox="0 0 24 24" width="18" height="18" style="vertical-align:middle" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg>',
@@ -1010,6 +1040,7 @@ $('vCar').innerHTML='<span>Vue </span>'+ICON.car;$('zoom').innerHTML='<span>Zoom
 function miniCar(i,lk){return carSVG(i,lk,false)}
 
 function show(name){
+  if(name!=='game'||archived&&screen!=='game'){if(name!=='game')archived=null;anaStop()}
   screen=name;['home','setup','game','pilots'].forEach(s=>$(s).hidden=s!==name);
   if(name==='home')homeStart();else homeStop();
   if(name==='setup')renderSetup();
@@ -1158,10 +1189,17 @@ function renderPilots(){
     '<h3>Nouveau pilote</h3><form id="plForm" class="say" style="max-width:420px"><input id="plName" maxlength="16" placeholder="Prénom" autocomplete="off"><button class="btn yel">Créer</button></form><p class="hint">Il reçoit 50 crédits pour commencer. Les pilotes sont enregistrés sur cet appareil.</p>';return}
   const p=all[plSel],ini=p.name.slice(0,1).toUpperCase();
   let h='<div class="plHead">'+prevCar(p.look,ini)+'<div><h3>'+esc(p.name)+'</h3><span class="cred">'+p.credits+' crédits</span></div></div>'+
-    '<div class="tabs"><button data-tab="stats" aria-pressed="'+(plTab==='stats')+'">Statistiques</button><button data-tab="garage" aria-pressed="'+(plTab==='garage')+'">Garage</button></div>';
-  h+=plTab==='garage'?garageHTML(p,ini):statsHTML(p);
+    '<div class="tabs"><button data-tab="stats" aria-pressed="'+(plTab==='stats')+'">Statistiques</button><button data-tab="races" aria-pressed="'+(plTab==='races')+'">Courses</button><button data-tab="garage" aria-pressed="'+(plTab==='garage')+'">Garage</button></div>';
+  h+=plTab==='garage'?garageHTML(p,ini):plTab==='races'?racesHTML(p):statsHTML(p);
   h+='<div class="sidefoot"><button class="link" id="plDel">'+(plDel?'Sûr ? Toucher encore pour supprimer '+esc(p.name):'Supprimer ce pilote')+'</button></div><p class="hint">Les pilotes sont enregistrés sur cet appareil. Avec les comptes en ligne, ils te suivront partout.</p>';
   $('plBody').innerHTML=h;
+}
+function racesHTML(p){
+  const k=profKey(p.name),L=savedRaces().filter(r=>r.st.players.some(q=>profKey(q.name)===k));
+  if(!L.length)return'<p class="hint">Aucune course enregistrée pour l\'instant. Chaque course terminée sur cet appareil est gardée ici (les 40 dernières) : tu pourras la revoir et l\'analyser tour par tour.</p>';
+  return'<p class="hint">Touche une course pour la revoir et l\'analyser avec le curseur de temps.</p><div class="races">'+L.map(r=>{
+    const st=r.st,i=st.players.findIndex(q=>profKey(q.name)===k),w=winnerOf(st),res=w<0?'N':w===i?'V':'D',o=st.players[1-i],d=new Date(r.at);
+    return'<button class="race" data-race="'+esc(st.id)+'"><i class="rr '+res+'" title="'+({V:'Victoire',N:'Nul',D:'Défaite'})[res]+'">'+res+'</i><span><b>'+esc(CIRCUITS[st.circuit].name)+'</b><small>contre '+esc(o.name)+' · '+d.toLocaleDateString('fr-FR',{day:'numeric',month:'short'})+', '+d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})+(st.style==='solo'?' · parcours':'')+'</small></span><span class="n">'+movesOf(st.players[i])+' coups</span><span class="go" aria-hidden="true">▶</span></button>'}).join('')+'</div>';
 }
 function statsHTML(p){
   const S=Object.assign(emptyStats(),p.stats);
@@ -1204,6 +1242,7 @@ function garageHTML(p,ini){
 $('plList').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;plSel=b.dataset.p;plAsk='';plMsg='';plDel=false;renderPilots()});
 $('plBody').addEventListener('click',e=>{
   const t=e.target.closest('[data-tab]');if(t){plTab=t.dataset.tab;plAsk='';plMsg='';renderPilots();return}
+  const rc=e.target.closest('[data-race]');if(rc){openArchive(rc.dataset.race);return}
   if(e.target.closest('#plDel')){if(plDel){const o=allProfiles();delete o[plSel];saveProfiles(o);plSel=null;plDel=false}else plDel=true;renderPilots();return}
   const it=e.target.closest('.item');if(!it)return;
   const all=allProfiles(),p=all[plSel],kind=it.dataset.kind,id=it.dataset.id,O=kind==='col'?COLORS:kind==='car'?CARS:DECOS,key=kind+':'+id;
@@ -1262,6 +1301,8 @@ function render(){
   if(screen==='setup'){renderSetup();return}
   if(screen==='pilots')return;
   const st=cur(),c=CIRCUITS[st.circuit],solo=st.style==='solo';
+  if(ana.id!==st.id){anaStop();ana.id=st.id}
+  if(!st.over&&!ana.play&&ana.t!==null)anaStop();
   setCols(lookOf(st,0).col,lookOf(st,1).col);
   $('vCar').setAttribute('aria-pressed',view==='car');$('zoom').setAttribute('aria-pressed',zoom);
   $('replay').hidden=st.round<1||(solo&&!st.over);
@@ -1269,6 +1310,7 @@ function render(){
   if(sel&&(ch<0||!okc.some(k=>k.tx===sel.tx&&k.ty===sel.ty)))sel=null;
   document.documentElement.style.setProperty('--cur','var(--p'+Math.max(0,ch)+')');
   drawBoard(st,cands,ch);
+  if(replaying&&ana.t!==null)anaPlace(st,ana.t);
   const key=st.circuit+'|'+st.players.map(p=>p.path.split(';')[0]).join('|');
   if(view==='car'&&!replaying){
     if(solo){if(!shown.anim)placeCars(st,1e9)}
@@ -1301,11 +1343,13 @@ function render(){
   else if(mode==='online'&&seat>=0){big='Coup envoyé !';small='On attend '+names[1-seat]+'. Les deux traits apparaîtront ensemble.'}
   else{big='Tour '+(st.round+1);small=[0,1].map(i=>names[i]+(pickOf(st,i)?' a choisi':' réfléchit')).join(', ')+'.';col='var(--tx)'}
   t.style.color=col;t.querySelector('b').textContent=big;t.querySelector('small').textContent=small;
-  const needSeat=mode==='online'&&online.loaded&&seat===null&&!online.readOnly;
+  const needSeat=mode==='online'&&online.loaded&&seat===null&&!online.readOnly&&!archived;
   $('seat').hidden=!needSeat;
   if(needSeat)$('seatBtns').innerHTML=st.players.map((q,i)=>'<button class="btn" style="background:var(--p'+i+')" data-seat="'+i+'">'+esc(q.name)+'</button>').join('')+'<button class="btn ghost" data-seat="-1">Juste regarder</button>';
-  $('changeSeat').hidden=!(mode==='online'&&seat!==null);
-  $('gShare').hidden=!(mode==='online'&&window.FIREBASE_CONFIG&&!st.over);$('gShare').classList.toggle('ghost',st.round>0);
+  $('changeSeat').hidden=!(mode==='online'&&seat!==null&&!archived);
+  $('endActs').hidden=!st.over;$('eMenu').textContent=archived?'Mes courses':'Menu';
+  $('ana').hidden=!st.over;if(st.over)anaUI(st);
+  $('gShare').hidden=!(mode==='online'&&window.FIREBASE_CONFIG&&!st.over&&!archived);$('gShare').classList.toggle('ghost',st.round>0);
   $('play').hidden=ch<0;
   if(ch>=0){
     const p=st.players[ch];
@@ -1332,7 +1376,7 @@ function render(){
   $('handoff').hidden=!ho;
   if(ho){$('hoTitle').textContent='Au tour de '+names[1];$('hoText').textContent=names[0]+' a fini son parcours. Son nombre de coups reste secret jusqu\'à l\'arrivée. Passe le téléphone à '+names[1]+' !';$('hoGo').textContent='C\'est moi, '+names[1]+' : je pars !'}
   // podium
-  if(st.over)recordRace(st);
+  if(st.over&&!archived){recordRace(st);archiveRace(st)}
   const pk=st.result+st.round,showP=st.over&&podiumClosed!==pk&&!replaying;
   const wasHidden=$('podium').hidden;$('podium').hidden=!showP;if(showP)markSeen(st);
   if(showP){if(wasHidden)sfx('win');
@@ -1364,7 +1408,9 @@ $('nextStage').onclick=()=>{const st=cur();if(!st.over||!st.gp||st.gp.idx>=st.gp
   const gp=clone(st.gp);gp.idx++;const ns=newGame(gp.stages[gp.idx],st.players.map(p=>p.name),gp.theme,gp,{style:st.style,looks:[0,1].map(i=>{const l=lookOf(st,i);return{col:l.col,car:l.car,deco:l.deco}})});ns.n=(st.n||0)+1;
   ns.msg=(gp.name||'Grand Prix')+', étape '+(gp.idx+1)+' : '+CIRCUITS[ns.circuit].name+'.';handoff='';if(mode==='local')saveLocal(ns);else writeAll(ns)};
 $('pClose').onclick=()=>{const st=cur();podiumClosed=st.result+st.round;render()};
-$('pReplay').onclick=()=>{const st=cur();podiumClosed=st.result+st.round;startReplay()};
+$('pReplay').onclick=()=>{const st=cur();podiumClosed=st.result+st.round;startReplay(true)};
+$('eNew').onclick=()=>{setupMode=mode;show('setup')};
+$('eMenu').onclick=()=>{if(archived){plTab='races';show('pilots')}else show('home')};
 $('pNew').onclick=$('gNew').onclick=()=>{const st=cur();podiumClosed=st.result+st.round;setupMode=mode;show('setup')};
 $('gMenu').onclick=()=>show('home');
 $('hOnline').onclick=()=>openMode('online');
@@ -1423,9 +1469,73 @@ $('rNext').onclick=()=>{if(rIdx<RULES.length-1){rIdx++;renderRules()}else $('rul
 $('hRules').onclick=$('gRules').onclick=()=>{rIdx=0;renderRules();$('rulesBox').hidden=false};
 $('rClose').onclick=()=>{$('rulesBox').hidden=true};
 $('zoom').onclick=()=>{zoom=!zoom;render()};
-$('vCar').onclick=()=>{view=view==='car'?'pen':'car';store.set('cac-view',view);if(view==='pen'){replaying=false;if(shown.anim)cancelAnimationFrame(shown.anim);shown.anim=null}render()};
-function startReplay(){const st=cur();view='car';store.set('cac-view',view);replaying=true;sel=null;render();placeCars(st,0);animate(st,0,st.round,Math.min(45000,st.round*560))}
-$('replay').onclick=startReplay;
+$('vCar').onclick=()=>{view=view==='car'?'pen':'car';store.set('cac-view',view);if(view==='pen'){anaStop();if(shown.anim)cancelAnimationFrame(shown.anim);shown.anim=null}render()};
+// ---------- replay et analyse : un curseur de temps (en tours) qu'on fait défiler ou qu'on déplace à la main ----------
+// pendant l'analyse, le zoom suit les deux voitures
+function anaPlace(st,t){const q=placeCars(st,t);if(zoom&&q.length){
+  const c=CIRCUITS[st.circuit],xs=q.map(p=>p.x),ys=q.map(p=>p.y),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
+  let zw=Math.max(20,x1-x0+8),zh=Math.max(14,y1-y0+6);if(zw/zh>20/14)zh=zw*14/20;else zw=zh*20/14;zw=Math.min(c.W,zw);zh=Math.min(c.H,zh);
+  svg.setAttribute('viewBox',[Math.max(0,Math.min(c.W-zw,(x0+x1)/2-zw/2)),Math.max(0,Math.min(c.H-zh,(y0+y1)/2-zh/2)),zw,zh].map(v=>+v.toFixed(2)).join(' '))}
+  return q}
+function anaMax(st){return Math.max(1,...st.players.map(p=>pathPts(p).length-1))}
+function anaTake(){
+  if(view!=='car'){view='car';store.set('cac-view',view)}
+  if(shown.anim){cancelAnimationFrame(shown.anim);shown.anim=null}
+  const was=replaying;replaying=true;sel=null;if(!was||!document.getElementById('car0'))render();
+}
+function anaStop(){cancelAnimationFrame(ana.raf);if(ana.play)engStop();ana.play=false;ana.t=null;ana.podium=false;replaying=false}
+function startReplay(fromPodium){
+  const st=cur(),M=anaMax(st);
+  ana.podium=!!fromPodium;if(fromPodium||ana.t===null||ana.t>=M-1e-6)ana.t=0;
+  anaTake();anaPlace(st,ana.t);anaPlay(true);
+}
+function anaPlay(on){
+  const st=cur();cancelAnimationFrame(ana.raf);
+  if(!on){if(ana.play)engStop();ana.play=false;anaUI(st);return}
+  ana.play=true;
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches){ana.t=anaMax(st);anaPlace(st,ana.t);anaDone();return}
+  engStart();
+  const c=CIRCUITS[st.circuit],P=st.players.map(pathPts),M=anaMax(st);let last=performance.now(),prev=anaPlace(st,ana.t);
+  const step=now=>{try{stepIn(now)}catch(e){anaDone()}};
+  const stepIn=now=>{
+    const dt=Math.max(0,Math.min(100,now-last)),t0=ana.t;last=Math.max(last,now);ana.t=Math.max(0,Math.min(M,ana.t+dt/560*ana.spd));
+    const q=anaPlace(st,ana.t),d=Math.max(1e-6,ana.t-t0);
+    q.forEach((p,i)=>engSet(i,Math.hypot(p.x-prev[i].x,p.y-prev[i].y)/d));prev=q;
+    for(let k=Math.floor(t0+1e-9)+1;k<=Math.floor(ana.t+1e-9);k++)P.forEach(pts=>{const ev=stepEvent(c,pts,k);if(ev)sfx(ev)});
+    anaUI(st);
+    if(ana.t>=M){anaDone();return}
+    ana.raf=requestAnimationFrame(step);
+  };
+  ana.raf=requestAnimationFrame(step);anaUI(st);
+}
+// fin du replay : on revient au podium si on venait de là, sinon on reste sur l'arrivée
+function anaDone(){const back=ana.podium;engStop();ana.play=false;ana.t=null;ana.podium=false;replaying=false;if(back)podiumClosed='';render()}
+function anaSeek(t){
+  const st=cur(),M=anaMax(st);
+  if(ana.play){cancelAnimationFrame(ana.raf);engStop();ana.play=false}
+  ana.podium=false;ana.t=Math.max(0,Math.min(M,t));anaTake();anaPlace(st,ana.t);anaUI(st);
+}
+function anaUI(st){
+  if($('ana').hidden&&st.over)return;
+  const M=anaMax(st),t=ana.t===null?M:Math.max(0,Math.min(M,ana.t)),k=Math.max(0,Math.floor(t+1e-9)),c=CIRCUITS[st.circuit];
+  $('anaT').max=M;if(document.activeElement!==$('anaT')||ana.play)$('anaT').value=t;
+  $('anaLab').textContent=(k>=M?'Arrivée · ':'')+'tour '+k+' / '+M;
+  $('anaPlay').innerHTML=ana.play?ICON.pause:ICON.play;$('anaPlay').setAttribute('aria-label',ana.play?'Pause':'Lecture');
+  $('anaSpd').textContent='×'+String(ana.spd).replace('.',',');
+  $('anaInfo').innerHTML=st.players.map((p,i)=>{
+    const P=pathPts(p),n=P.length-1,j=Math.min(n,k),a=P[j],b=P[Math.max(0,j-1)],v=Math.hypot(a[0]-b[0],a[1]-b[1]);
+    let cr=0;for(let m=1;m<=j;m++)if(stepEvent(c,P,m)==='crash')cr++;
+    const ev=j>=n&&p.done?'arrivé':stepEvent(c,P,j),still=j>1&&v===0&&!ev&&j<n;
+    const lab={crash:'sortie de piste !',huile:'sur l\'huile',sable:'dans le sable',arrivé:'arrivé en '+n+' coups'}[ev]||(still?'passe son tour':'');
+    return'<div><i style="background:var(--p'+i+')"></i><b>'+esc(p.name)+'</b><span>vitesse '+fr1(v)+(cr?' · '+cr+' sortie'+(cr>1?'s':''):'')+(lab?' · <em>'+lab+'</em>':'')+'</span></div>'}).join('');
+}
+$('replay').onclick=()=>startReplay(false);
+$('anaPlay').onclick=()=>{const st=cur();if(ana.play){anaPlay(false);return}if(ana.t===null||ana.t>=anaMax(st)-1e-6){startReplay(false);return}anaTake();anaPlay(true)};
+$('anaT').addEventListener('input',e=>anaSeek(+e.target.value));
+$('anaPrev').onclick=()=>{const st=cur(),t=ana.t===null?anaMax(st):ana.t;anaSeek(Math.ceil(t-1e-6)-1)};
+$('anaNext').onclick=()=>{const st=cur(),t=ana.t===null?anaMax(st):ana.t;anaSeek(Math.floor(t+1e-6)+1)};
+$('anaSpd').onclick=()=>{ana.spd=SPEEDS[(SPEEDS.indexOf(ana.spd)+1)%SPEEDS.length];anaUI(cur())};
+function openArchive(id){const r=savedRaces().find(x=>x.st.id===id);if(!r)return;anaStop();archived=r.st;podiumClosed=r.st.result+r.st.round;sel=null;show('game')}
 $('chatJump').onclick=()=>{unread=0;renderChat();$('chat').scrollIntoView({behavior:'smooth',block:'center'});setTimeout(()=>{try{$('chatIn').focus({preventScroll:true})}catch(e){}},400)};
 $('emo').innerHTML=['😀','😂','😎','😱','😤','🙈','👍','👏','❤️','🎉','🏁','🏎️','💨','💥'].map(e=>'<button type="button" aria-label="Ajouter '+e+'">'+e+'</button>').join('');
 $('emo').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const i=$('chatIn');i.value=(i.value+b.textContent).slice(0,300);i.focus()});
@@ -1442,7 +1552,7 @@ document.addEventListener('keydown',e=>{
 let chatRef=null,chatMsgs=[],chatSeen=false;
 try{new IntersectionObserver(es=>{chatSeen=es[0].isIntersecting;if(chatSeen&&unread){unread=0;renderChat()}}).observe($('chat'))}catch(e){}
 function renderChat(){
-  const on=mode==='online'&&!!chatRef;$('chat').hidden=!on;$('chatJump').hidden=!on;
+  const on=mode==='online'&&!!chatRef&&!archived;$('chat').hidden=!on;$('chatJump').hidden=!on;
   const u=$('unread');if(u){u.hidden=!unread;u.textContent=unread}
   if(!chatMsgs.length)return;
   const box=$('msgs'),atBottom=box.scrollHeight-box.scrollTop-box.clientHeight<40;
