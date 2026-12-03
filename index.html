@@ -1014,10 +1014,15 @@ function show(name){
   render();try{window.scrollTo(0,0)}catch(e){}
 }
 function inProgress(st){return st&&!st.over&&st.round>0}
+// Une course finie déjà vue ne revient plus : on passe à la préparation d'une nouvelle course
+const overKey=st=>(st.id||'')+'|'+st.result+'|'+st.round;
+function seenList(){try{return JSON.parse(store.get('cac-seen')||'[]')||[]}catch(e){return[]}}
+function markSeen(st){const a=seenList(),k=overKey(st);if(!a.includes(k)){a.push(k);store.set('cac-seen',JSON.stringify(a.slice(-50)))}}
 function openMode(m){
   mode=m;sel=null;confirmNew=false;
   const st=m==='online'?online.state:local;
-  if(st&&(inProgress(st)||(st.over&&podiumClosed!==st.result+st.round)||(m==='online'&&online.exists&&st.round===0)))show('game');else{setupMode=m;show('setup')}
+  // en ligne, on montre une fois le résultat d'une course que l'autre a terminée ; sur un écran, une course finie mène à une nouvelle course
+  if(st&&(inProgress(st)||(m==='online'&&st.over&&!seenList().includes(overKey(st)))||(m==='online'&&online.exists&&st.round===0)))show('game');else{setupMode=m;show('setup')}
 }
 
 // ---------- accueil : circuit vu du ciel, deux voitures qui tournent ----------
@@ -1301,7 +1306,7 @@ function render(){
   // podium
   if(st.over)recordRace(st);
   const pk=st.result+st.round,showP=st.over&&podiumClosed!==pk&&!replaying;
-  const wasHidden=$('podium').hidden;$('podium').hidden=!showP;
+  const wasHidden=$('podium').hidden;$('podium').hidden=!showP;if(showP)markSeen(st);
   if(showP){if(wasHidden)sfx('win');
     const w=winnerOf(st);
     $('pTitle').textContent=w<0?'Égalité !':'Victoire de '+st.players[w].name;$('pTitle').style.color=w<0?'var(--acc)':'var(--p'+w+')';
