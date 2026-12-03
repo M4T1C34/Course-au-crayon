@@ -126,6 +126,8 @@ input{font:16px Nunito,sans-serif;padding:8px 10px;border:1px solid var(--ln);bo
 .msg{font-size:15px;margin:12px 0 0;padding:10px 12px;background:var(--pan2);border-radius:10px;border-left:3px solid var(--acc)}
 .msg:empty{display:none}
 .seat .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.btn.invite{width:100%;margin-top:10px;display:flex;flex-direction:column;align-items:center;gap:2px}.btn.invite small{font-weight:600;font-size:12px;opacity:.85}
+.btn.invite.ghost{flex-direction:row;justify-content:center;gap:8px;padding:9px 12px;font-size:14px}
 .pls{display:grid;gap:10px}
 .pl{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 10px;align-items:center}
 .pl svg{width:40px;height:26px;grid-row:span 2}
@@ -297,6 +299,7 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--acc)}
       <div class="panel">
         <div class="turn" id="turn"><span class="dot"></span><div><b>Chargement…</b><small></small></div></div>
         <div class="seat" id="seat" hidden><div class="row" id="seatBtns"></div></div>
+        <button class="btn invite" id="gShare" hidden>📨 Inviter l'autre pilote <small id="gShareS">envoyer le lien</small></button>
         <div class="play" id="play" hidden>
           <div class="pad" id="pad"></div>
           <div class="acts">
@@ -1302,6 +1305,7 @@ function render(){
   $('seat').hidden=!needSeat;
   if(needSeat)$('seatBtns').innerHTML=st.players.map((q,i)=>'<button class="btn" style="background:var(--p'+i+')" data-seat="'+i+'">'+esc(q.name)+'</button>').join('')+'<button class="btn ghost" data-seat="-1">Juste regarder</button>';
   $('changeSeat').hidden=!(mode==='online'&&seat!==null);
+  $('gShare').hidden=!(mode==='online'&&window.FIREBASE_CONFIG&&!st.over);$('gShare').classList.toggle('ghost',st.round>0);
   $('play').hidden=ch<0;
   if(ch>=0){
     const p=st.players[ch];
@@ -1497,10 +1501,12 @@ window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.ho
 <script>
 // Inviter l'autre pilote (partage du lien), et installation sur l'écran d'accueil
 (function(){
-  const b=document.getElementById('hShare');
-  if(window.FIREBASE_CONFIG&&b){b.hidden=false;b.onclick=async()=>{const url=location.href;
-    try{if(navigator.share){await navigator.share({title:'Course au crayon',text:'On fait une course ?',url});return}}catch(e){return}
-    try{await navigator.clipboard.writeText(url);document.getElementById('hShareS').textContent='lien copié !'}catch(e){document.getElementById('hShareS').textContent=url}}}
+  const share=async sid=>{const url=location.href,lab=document.getElementById(sid);
+    try{if(navigator.share){await navigator.share({title:'Course au crayon',text:'On fait une course ? Ouvre ce lien :',url});return}}catch(e){return}
+    try{await navigator.clipboard.writeText(url);lab.textContent='lien copié ! colle-le dans un message'}catch(e){lab.textContent=url}};
+  const b=document.getElementById('hShare'),g=document.getElementById('gShare');
+  if(window.FIREBASE_CONFIG&&b){b.hidden=false;b.onclick=()=>share('hShareS')}
+  if(window.FIREBASE_CONFIG&&g)g.onclick=()=>share('gShareS');
   if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 })();
 </script>
