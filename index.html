@@ -554,10 +554,10 @@ function decor(c,theme){
 function pathPts(p){return p.path.split(';').map(q=>q.split(',').map(Number))}
 const movesOf=p=>p.path.split(';').length-1;
 function newGame(cid,names,theme,gp,o){o=o||{};
-  const c=CIRCUITS[cid];
+  const c=CIRCUITS[cid],[a,b]=c.starts,mid=[Math.round((a[0]+b[0])/2),Math.round((a[1]+b[1])/2)],S=o.ghost?[mid,mid]:c.starts;
   return{id:Math.random().toString(36).slice(2,10),circuit:cid,theme:THEMES[theme]?theme:c.theme,gp:gp||null,style:o.style==='solo'?'solo':'simul',round:0,picks:{},over:false,result:'',msg:'',n:0,
     looks:o.looks?{0:o.looks[0],1:o.looks[1]}:null,
-    players:c.starts.map(([x,y],i)=>({name:names[i]||DEFAULT_NAMES[i],x,y,vx:0,vy:0,path:x+','+y,cp:0,done:false,finT:1,crashes:0,skip:0,oil:false}))};
+    ghost:!!o.ghost,players:S.map(([x,y],i)=>({name:names[i]||DEFAULT_NAMES[i],x,y,vx:0,vy:0,path:x+','+y,cp:0,done:false,finT:1,crashes:0,skip:0,oil:false}))};
 }
 function candidates(st,i){
   const c=CIRCUITS[st.circuit],p=st.players[i],out=[];
@@ -997,10 +997,12 @@ function drawBoard(st,cands,ch){
   $('sheet').classList.toggle('car',car);
   const sc=scene(c,th,car,'b',true);
   let traces='';
-  st.players.forEach((p,i)=>{
+  const gi=st.ghost&&mode==='online'&&(seat===0||seat===1)?1-seat:st.ghost?1:-1,order=gi===0?[0,1]:gi===1?[1,0]:[0,1];
+  order.forEach(i=>{const p=st.players[i];
     if(hid(i))return;
+    const t0=traces.length;
     const pts=pathPts(p),col='var(--p'+i+')';
-    if(car){if(pts.length>1)traces+='<polyline points="'+pts.map(q=>q.join(',')).join(' ')+'" fill="none" stroke="'+col+'" stroke-width=".1" stroke-dasharray=".2 .25" opacity=".8"/>';return}
+    if(car){if(pts.length>1)traces+='<polyline points="'+pts.map(q=>q.join(',')).join(' ')+'" fill="none" stroke="'+col+'" stroke-width=".1" stroke-dasharray=".2 .25" opacity="'+(i===gi?.45:.8)+'"/>';return}
     if(pts.length>1){
       traces+='<polyline points="'+pts.slice(0,-1).map(q=>q.join(',')).join(' ')+'" fill="none" stroke="'+col+'" stroke-width=".16" stroke-linejoin="round"/>';
       const a=pts[pts.length-2],b=pts[pts.length-1],key=st.circuit+i+':'+p.path;
@@ -1009,6 +1011,7 @@ function drawBoard(st,cands,ch){
     }
     traces+=pts.map(q=>'<circle cx="'+q[0]+'" cy="'+q[1]+'" r=".17" fill="'+col+'"/>').join('');
     traces+='<circle cx="'+p.x+'" cy="'+p.y+'" r=".42" fill="'+col+'" stroke="var(--paper)" stroke-width=".14"/>';
+    if(i===gi)traces=traces.slice(0,t0)+'<g opacity=".45">'+traces.slice(t0)+'</g>';
   });
   let ui='';
   if(mode==='online'&&seat>=0&&seat!==null&&pickOf(st,seat)&&pickOf(st,seat)!=='crash'&&pickOf(st,seat)!=='wait'&&!st.over){
@@ -1024,7 +1027,7 @@ function drawBoard(st,cands,ch){
       if(k.ok)ui+='<circle data-k="'+k.dx+','+k.dy+'" cx="'+k.tx+'" cy="'+k.ty+'" r=".55" fill="transparent" style="cursor:pointer"/>';
     }
   }
-  svg.innerHTML='<defs>'+sc.defs+'</defs>'+sc.base+traces+(car?[0,1].filter(i=>!hid(i)).map(i=>carSVG(i,lookOf(st,i))).join(''):'')+sc.tun+ui;
+  svg.innerHTML='<defs>'+sc.defs+'</defs>'+sc.base+traces+(car?order.filter(i=>!hid(i)).map(i=>i===gi?'<g opacity=".55">'+carSVG(i,lookOf(st,i))+'</g>':carSVG(i,lookOf(st,i))).join(''):'')+sc.tun+ui;
 }
 // Un point possible (rond) ou impossible (croix), à la taille choisie dans les réglages
 function ringMark(x,y,ok,col,fill,on,cross){
@@ -1140,7 +1143,7 @@ function renderSetup(){
   const busy=inProgress(setupMode==='online'?online.state:local);
   $('fGo').textContent=confirmNew?'Sûr ? La course en cours sera effacée':'Départ !';
   $('fGo').disabled=setupMode==='online'&&(!online.loaded||online.readOnly);
-  $('sNote').textContent=setupMode==='online'?(online.readOnly?'Tu peux regarder, mais pas lancer de course : le jeu en ligne refuse l\'écriture.':busy?'Une course en ligne est en cours : la lancer à nouveau l\'effacera pour les deux pilotes.':'La course sera la même pour les deux pilotes, chacun sur son téléphone.'):(setupSel.style==='solo'?'Le premier pilote joue tout son parcours, puis passe l\'écran au second.':'Vous jouerez chacun votre tour sur cet écran, sans regarder le coup de l\'autre.');
+  $('sNote').textContent=setupMode==='online'?(online.readOnly?'Tu peux regarder, mais pas lancer de course : le jeu en ligne refuse l\'écriture.':busy?'Une course en ligne est en cours : la lancer à nouveau l\'effacera pour les deux pilotes.':'Mode fantôme : les deux voitures partent du même point et se traversent sans se gêner, chacun sur son téléphone.'):(setupSel.style==='solo'?'Le premier pilote joue tout son parcours, puis passe l\'écran au second.':'Vous jouerez chacun votre tour sur cet écran, sans regarder le coup de l\'autre.');
 }
 // Les pilotes : prénom, couleur et voiture (parmi celles achetées au garage)
 function renderDrivers(){
@@ -1187,7 +1190,7 @@ $('fGo').onclick=()=>{
   names.forEach((n,i)=>{if(!(on&&i===1))ensureProfile(n,looks[i])});
   store.set('cac-last',JSON.stringify({names:[$('fN0').value.trim(),on?(lastSetup.names||[])[1]||'':$('fN1').value.trim()],style}));
   const G=GP_SETS[setupSel.gpSet],gp=setupSel.type==='gp'?{name:G.name,stages:G.stages.slice(),idx:0,pts:[0,0],hist:[],theme:th}:null;
-  const ns=newGame(gp?gp.stages[0]:setupSel.circuit,names,th,gp,{style,looks});ns.n=(st&&st.n||0)+1;
+  const ns=newGame(gp?gp.stages[0]:setupSel.circuit,names,th,gp,{style,looks,ghost:on});ns.n=(st&&st.n||0)+1;
   if(on){ns.join={1:true};seat=0;store.set('cac-seat','0');store.set('cac-me',names[0])}
   ns.msg=[gp?gp.name+', étape 1 : '+CIRCUITS[ns.circuit].name+'.':'',style==='solo'?(mode==='local'?names[0]+' commence. '+names[1]+', ne regarde pas l\'écran !':'Chacun fait son parcours à son rythme.'):''].filter(Boolean).join(' ');
   podiumClosed='';sel=null;handoff='';
@@ -1443,7 +1446,7 @@ $('joinBox').addEventListener('submit',e=>{e.preventDefault();
 });
 $('changeSeat').onclick=()=>{seat=null;sel=null;store.set('cac-seat','');store.set('cac-me','');render()};
 $('nextStage').onclick=()=>{const st=cur();if(!st.over||!st.gp||st.gp.idx>=st.gp.stages.length-1)return;
-  const gp=clone(st.gp);gp.idx++;const ns=newGame(gp.stages[gp.idx],st.players.map(p=>p.name),gp.theme,gp,{style:st.style,looks:[0,1].map(i=>{const l=lookOf(st,i);return{col:l.col,car:l.car,deco:l.deco}})});ns.n=(st.n||0)+1;
+  const gp=clone(st.gp);gp.idx++;const ns=newGame(gp.stages[gp.idx],st.players.map(p=>p.name),gp.theme,gp,{style:st.style,ghost:!!st.ghost,looks:[0,1].map(i=>{const l=lookOf(st,i);return{col:l.col,car:l.car,deco:l.deco}})});ns.n=(st.n||0)+1;
   ns.msg=(gp.name||'Grand Prix')+', étape '+(gp.idx+1)+' : '+CIRCUITS[ns.circuit].name+'.';handoff='';if(mode==='local')saveLocal(ns);else writeAll(ns)};
 $('pClose').onclick=()=>{const st=cur();podiumClosed=st.result+st.round;render()};
 $('pReplay').onclick=()=>{const st=cur();podiumClosed=st.result+st.round;startReplay(true)};
