@@ -9,6 +9,8 @@
   if(location.hash!=='#'+room){try{history.replaceState(null,'','#'+room)}catch(e){location.hash=room}}
   window.ROOM=room;
   const base='salons/'+room+'/';
+  // Firestore refuse les valeurs « undefined » : on les retire avant d'écrire
+  const clean=d=>JSON.parse(JSON.stringify(d));
   const err=e=>({code:e&&e.code==='permission-denied'?'invalid_argument':'unavailable',message:e&&e.message||''});
   let ready=null;
   function boot(){
@@ -26,12 +28,12 @@
   function api(fs){
     return{
       doc(path){const ref=fs.doc(base+path);return{
-        set:d=>ref.set(d).catch(e=>{throw err(e)}),
-        update:d=>ref.set(d,{merge:true}).catch(e=>{throw err(e)}),
+        set:d=>ref.set(clean(d)).catch(e=>{throw err(e)}),
+        update:d=>ref.set(clean(d),{merge:true}).catch(e=>{throw err(e)}),
         onSnapshot:(next,fail)=>ref.onSnapshot(s=>next({exists:s.exists,data:()=>s.data(),metadata:{fromCache:s.metadata.fromCache,hasPendingWrites:s.metadata.hasPendingWrites}}),e=>fail&&fail(err(e)))
       }},
       collection(path){const col=fs.collection(base+path);return{
-        add:d=>col.add(d).catch(e=>{throw err(e)}),
+        add:d=>col.add(clean(d)).catch(e=>{throw err(e)}),
         orderBy:(f,dir)=>({limit:n=>({onSnapshot:(next,fail)=>col.orderBy(f,dir).limit(n).onSnapshot(q=>next({docs:q.docs.map(d=>({data:()=>d.data()}))}),e=>fail&&fail(err(e)))})})
       }}
     };
