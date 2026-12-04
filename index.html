@@ -16,6 +16,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="qrcode.js"></script>
 <script src="db-adapter.js"></script>
 </head>
 <body>
@@ -1746,14 +1747,47 @@ window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.ho
 </script>
 
 <script>
-// Inviter l'autre pilote (partage du lien), et installation sur l'écran d'accueil
+// Inviter l'autre pilote : feuille avec QR code, envoi du lien, nouveau lien de course ; installation sur l'écran d'accueil
 (function(){
-  const share=async sid=>{const url=location.href,lab=document.getElementById(sid);
+  const $=id=>document.getElementById(id);
+  const css=document.createElement('style');css.textContent=`
+#inv{position:fixed;inset:0;z-index:90;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px}
+#inv[hidden]{display:none}
+#inv .card{background:var(--pan);color:var(--tx);border:1px solid var(--ln);border-radius:20px;padding:20px 18px 16px;width:100%;max-width:360px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.45)}
+#inv h2{margin:0 0 4px;font:400 26px "Racing Sans One",sans-serif}
+#inv p{margin:0 0 12px;color:var(--tx2);font-size:14px;line-height:1.4}
+#inv .qr{background:#fff;border-radius:14px;padding:10px;width:min(240px,70vw);margin:0 auto 8px;aspect-ratio:1}
+#inv .qr svg{display:block;width:100%;height:100%}
+#inv .code{font-weight:800;letter-spacing:.08em;margin:0 0 14px;color:var(--tx)}
+#inv .btn{width:100%;margin-top:8px;display:block}
+#inv .btn small{display:block;font-weight:600;font-size:12px;opacity:.85;margin-top:2px}
+#inv .x{background:none;border:0;color:var(--tx2);font:700 14px Nunito,sans-serif;margin-top:12px;cursor:pointer;text-decoration:underline}`;
+  document.head.appendChild(css);
+  const box=document.createElement('div');box.id='inv';box.hidden=true;box.setAttribute('role','dialog');box.setAttribute('aria-modal','true');box.setAttribute('aria-labelledby','invT');
+  box.innerHTML='<div class="card"><h2 id="invT">Inviter l\'autre pilote</h2><p>Il scanne ce code avec l\'appareil photo de son téléphone, ou tu lui envoies le lien.</p><div class="qr" id="invQr"></div><p class="code" id="invCode"></p>'+
+    '<button class="btn" id="invSend">📨 Envoyer le lien<small id="invSendS">par message, WhatsApp…</small></button>'+
+    '<button class="btn ghost" id="invNew">🔄 Nouveau lien de course<small id="invNewS">repartir d\'une course toute neuve</small></button>'+
+    '<button class="x" id="invX">Fermer</button></div>';
+  document.body.appendChild(box);
+  let armed=false;
+  const open=()=>{const url=location.href;
+    try{const q=qrcode(0,'M');q.addData(url);q.make();$('invQr').innerHTML=q.createSvgTag({cellSize:4,margin:2,scalable:true})}catch(e){$('invQr').textContent=url}
+    $('invCode').textContent='Course n° '+(window.ROOM||'');armed=false;$('invNewS').textContent='repartir d\'une course toute neuve';$('invSendS').textContent='par message, WhatsApp…';
+    box.hidden=false;$('invSend').focus()};
+  const close=()=>{box.hidden=true};
+  $('invX').onclick=close;box.addEventListener('click',e=>{if(e.target===box)close()});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!box.hidden)close()});
+  $('invSend').onclick=async()=>{const url=location.href,lab=$('invSendS');
     try{if(navigator.share){await navigator.share({title:'Course au crayon',text:'On fait une course ? Ouvre ce lien :',url});return}}catch(e){return}
     try{await navigator.clipboard.writeText(url);lab.textContent='lien copié ! colle-le dans un message'}catch(e){lab.textContent=url}};
-  const b=document.getElementById('hShare'),g=document.getElementById('gShare');
-  if(window.FIREBASE_CONFIG&&b){b.hidden=false;b.onclick=()=>share('hShareS')}
-  if(window.FIREBASE_CONFIG&&g)g.onclick=()=>share('gShareS');
+  $('invNew').onclick=()=>{
+    if(!armed){armed=true;$('invNewS').textContent='la course en cours reste sur l\'ancien lien · touche encore pour confirmer';return}
+    const room=Math.random().toString(36).slice(2,8);
+    try{localStorage.setItem('cac-room',room);localStorage.setItem('cac-seat','')}catch(e){}
+    location.hash=room;location.reload()};
+  const b=$('hShare'),g=$('gShare');
+  if(window.FIREBASE_CONFIG&&b){b.hidden=false;b.onclick=open;const s=$('hShareS');if(s)s.textContent='QR code ou lien'}
+  if(window.FIREBASE_CONFIG&&g){g.onclick=open;const s=$('gShareS');if(s)s.textContent='QR code ou lien'}
   if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 })();
 </script>
