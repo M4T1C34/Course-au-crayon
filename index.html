@@ -245,7 +245,12 @@ input[type=range]{width:100%;padding:0;border:0;background:none;accent-color:var
 input[type=checkbox]{width:22px;height:22px;accent-color:var(--acc)}
 #sRingPrev{width:100%;height:auto;background:#fff;border-radius:10px;margin-top:8px;display:block}
 .gain{color:var(--acc);font-weight:800}
-.score{font-weight:800;font-size:17px;color:var(--tx);margin:6px 0 0}.score b{font:400 26px "Racing Sans One",sans-serif;margin:0 6px}
+.score{font-weight:800;font-size:17px;color:var(--tx);margin:8px 0 0;display:grid;grid-template-columns:1fr auto 1fr;align-items:start;gap:10px}.score b{font:400 26px "Racing Sans One",sans-serif;margin:0 4px;line-height:1.1}
+.score .who{display:flex;flex-direction:column;align-items:center;gap:5px;min-width:0;overflow-wrap:anywhere}
+.bonus{font-style:normal;display:inline-flex;align-items:center;gap:3px;background:rgba(255,210,63,.16);border:1px solid rgba(255,210,63,.5);color:#ffd23f;border-radius:999px;padding:2px 8px 2px 9px;font-size:14px;font-weight:900;animation:bon .5s .35s both cubic-bezier(.3,1.6,.5,1)}
+@keyframes bon{from{transform:scale(.2);opacity:0}}
+.coin{width:16px;height:16px;display:block}
+.gain{font-size:13px;font-weight:700;color:var(--tx2)}
 .trophy{animation:cup .6s cubic-bezier(.3,1.6,.5,1)}@keyframes cup{from{transform:scale(.3) rotate(-12deg);opacity:0}}
 #anaSkip{flex:1.4;background:var(--p0);color:#fff;border-color:transparent}
 @media(max-width:600px){.cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.card b{font-size:17px}.card span{font-size:12px}.card div{padding:8px 10px 10px}.card .lvl{font-size:11px;top:6px;right:6px;padding:3px 7px}.card i{top:6px;left:6px}}
@@ -281,7 +286,7 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--acc)}
     <div id="gpSetBox" hidden><h3>Championnat</h3><div class="chips" id="gpSets"></div></div>
     <div><h3 id="cardsH">Circuit</h3><div class="cards" id="cards"></div></div>
     <div><h3>Déroulement</h3><div class="modes" id="styles"></div></div>
-    <div><h3>Décor</h3><div class="chips" id="themes"></div></div>
+    <div hidden><h3>Décor</h3><div class="chips" id="themes"></div></div>
     <div><h3>Pilotes</h3>
       <div class="drivers">
         <div class="drv"><svg viewBox="-1.1 -.7 2.2 1.4" id="dPrev0"></svg><label><span id="dLab0">Pilote 1</span><input id="fN0" maxlength="16" placeholder="Prénom" autocomplete="off"></label><div class="known" id="dK0"></div><div class="sw" id="dSw0"></div><p class="dinfo" id="dInfo0"></p></div>
@@ -414,28 +419,21 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--acc)}
 const CIRCUITS={
   boucle:{name:'La boucle',theme:'foret',haz:[],W:44,H:28,w:3.5,pts:[[16,23],[32,23],[38,20],[39,14],[36,8],[28,5],[22,9],[16,5],[8,6],[5,12],[6,19],[10,23]],starts:[[15,22],[15,24]]},
   epingles:{name:'Les épingles',theme:'paris',haz:[{t:'sable',x:19.5,y:18,r:1.6},{t:'huile',x:30,y:13.3,r:1}],W:46,H:35,w:3,pts:[[14,31],[36,31],[41,28],[40,24],[35,22],[22,22],[17,18],[21,14],[36,13],[41,10],[38,5],[30,4],[10,4],[5,8],[5,27],[9,31]],starts:[[13,30],[13,32]]},
-  col:{name:'Le col du diable',theme:'rallye',haz:[{t:'huile',x:33,y:28.6,r:1.1},{t:'sable',x:41.2,y:21,r:1.6},{t:'huile',x:27,y:6.2,r:1},{t:'sable',x:7.5,y:7,r:1.7}],W:48,H:34,w:3,
+  col:{name:'Le col du diable',theme:'neige',haz:[{t:'huile',x:33,y:28.6,r:1.1},{t:'sable',x:41.2,y:21,r:1.6},{t:'huile',x:27,y:6.2,r:1},{t:'sable',x:7.5,y:7,r:1.7}],W:48,H:34,w:3,
     pts:[[12,29,3],[30,29,3],[37,27,2.5],[40,22,2],[37,17,1.6],[41,12,2],[38,6,2.5],[30,5,3],[24,8,2],[24,14,1.5],[20,18,2],[14,15,2.5],[12,8,2.5],[7,6,2.5],[4,12,2.5],[5,22,3],[7,28,3]],starts:[[11,28],[11,30]]},
   gorges:{name:'Les gorges du Tarn',theme:'rallye',W:64,H:44,w:2.5,
     haz:[{t:'huile',x:44,y:38.6,r:1},{t:'sable',x:57.5,y:27,r:1.5},{t:'huile',x:41,y:24,r:1},{t:'sable',x:5,y:26,r:1.6}],
     tunnels:[[10,11],[19,20]],
     ravine:[[61.6,8],[64,8],[64,44],[59.6,44],[60.2,39],[62,33],[61.5,27],[61.4,20],[61.6,14]],
     pts:[[14,39,2.8],[30,39,2.8],[40,38,2.5],[48,40,2.5],[56,37,2.5],[59,30,2.2],[55,24,2],[58,17,2.2],[56,9,2.5],[48,5,2.5],[40,8,1.8],[34,6,1.8],[27,8,2.2],[30,15,2],[38,18,2],[42,25,2.2],[36,30,2],[26,29,2.2],[20,24,2],[22,16,1.8],[16,10,2.2],[8,6,2.5],[4,13,2.5],[6,22,2.2],[4,30,2.5],[8,37,2.8]],starts:[[13,38],[13,40]]},
-  monza:{name:'Monza',cat:'f1',theme:'f1',W:70,H:40,w:2.8,info:'le temple de la vitesse',
-    pts:[[12,33],[40,33],[44,33,2],[46,29,1.8],[50,29,1.8],[52,32.5,2.2],[59,30.5],[63,25],[64,19,2.4],[61.5,15.5,1.9],[63.5,12,2],[61,7.5],[55,5.5],[45,5.5],[38,6,2.2],[35,9,1.8],[31,6,1.8],[27,8.5,2.2],[16,8.5],[9,10],[5,15],[5,24],[7.5,30]],
-    starts:[[11,32],[11,34]],
-    haz:[{t:'sable',x:3.2,y:20,r:1.2},{t:'sable',x:44.5,y:35.2,r:1},{t:'huile',x:58,y:6,r:.9}],
-    labels:[[47.5,25.6,'Rettifilo'],[56.4,17.6,'Roggia'],[55.5,10.6,'Lesmo'],[32,13.2,'Ascari'],[11.8,20,'Parabolica']]},
-  dijon:{name:'Dijon-Prenois',cat:'f1',theme:'f1',W:69,H:38,w:2.4,info:'vallons de Bourgogne',
+  france:{name:"Le tour de France",theme:"france",W:72,H:71,w:2.2,info:"la France en un tour",haz:[],pts:[[19.4,46.6],[19.0,49.6],[18.2,52.5],[19.0,54.9],[21.7,56.4],[24.5,57.2],[27.5,57.5],[30.5,58.1],[33.2,59.3],[36.2,59.8],[38.6,58.7],[39.3,55.8],[41.4,53.7],[44.3,53.2],[47.3,53.8],[50.1,55.0],[53.0,55.3],[55.5,53.6],[57.6,51.4],[57.3,48.7],[56.2,45.9],[55.7,42.9],[56.4,40.0],[56.1,37.1],[54.5,34.7],[52.6,33.6],[54.1,31.0],[55.7,28.5],[57.9,26.5],[59.0,23.8],[59.8,20.9],[61.0,18.2],[58.7,16.8],[55.8,16.1],[53.3,14.5],[50.4,13.7],[47.7,12.4],[45.8,10.1],[43.2,8.6],[40.7,7.0],[38.3,5.2],[35.6,4.0],[32.8,5.0],[32.0,7.9],[30.6,10.4],[28.0,11.8],[25.7,13.8],[23.0,14.9],[20.3,14.0],[17.5,13.3],[17.6,16.1],[17.4,19.0],[14.6,19.6],[11.6,19.2],[8.7,18.8],[5.8,19.5],[4.0,21.7],[5.2,24.3],[8.0,25.3],[10.8,26.4],[13.5,27.7],[15.3,30.0],[16.7,32.7],[18.7,34.8],[19.6,37.7],[19.9,40.6],[19.6,43.6]],starts:[[19,45],[20,46]],seas:[[[15.3,53.6],[15.1,52.3],[16.0,49.0],[16.8,40.6],[16.0,36.5],[14.2,34.6],[11.5,30.2],[3.9,27.1],[2.9,26.4],[1.0,22.4],[1.3,20.3],[3.6,17.3],[5.0,16.5],[8.6,15.7],[14.5,16.5],[14.6,12.5],[16.0,10.6],[18.0,10.2],[22.9,11.6],[24.1,11.1],[26.2,9.3],[28.4,8.1],[30.0,3.7],[30.9,2.6],[35.4,0.9],[39.4,2.3],[40.4,1.8],[40.4,0.0],[0.0,0.0],[0.0,52.9]],[[34.8,66.6],[30.8,71.0],[71.9,71.0],[71.9,46.8],[64.8,47.1],[60.5,50.0],[60.6,52.0],[60.0,53.4],[57.5,56.0],[53.9,58.2],[49.5,58.0],[44.3,56.4],[42.9,56.6],[42.1,57.4],[41.1,60.5],[39.3,61.8],[39.3,62.7]]],isles:[[[67.1,56.2],[67.5,58.5],[67.7,62.1],[66.6,65.3],[66.1,66.8],[64.4,65.3],[63.7,63.4],[63.4,60.8],[64.0,59.1],[65.7,58.2],[66.6,56.5]]],labels:[[35.5,18.1,"Paris"],[46.6,38.3,"Lyon"],[31.4,52.3,"Toulouse"],[23.2,44.3,"Bordeaux"],[47.5,28.1,"Dijon"],[17.5,23.0,"Rennes"],[49.1,51.3,"Marseille"],[28.1,27.6,"Tours"],[38.8,38.2,"Clermont"],[22.8,62.4,"Espagne"],[62.8,41.3,"Italie"],[59.6,30.5,"Suisse"],[63.4,13.3,"Allemagne"],[44.7,5.2,"Belgique"],[65.5,61.4,"Corse"],[8.9,37.4,"Atlantique"],[19.6,9.4,"Manche"],[48.7,57.2,"Méditerranée"]],eiffel:[35.5,18.1],land:true},
+  monza:{name:"Monza",cat:"f1",theme:"f1",W:73,H:42,w:2.6,info:"le temple de la vitesse",pts:[[58.6,36.6],[55.6,36.7],[52.5,36.7],[49.5,36.6],[46.4,36.6],[43.4,36.5],[40.3,36.5],[37.3,36.5],[34.2,36.5],[31.4,35.8],[28.6,36.2],[25.8,36.0],[22.9,36.5],[19.8,36.6],[16.8,36.1],[14.2,34.7],[12.2,32.3],[11.0,29.5],[10.3,26.6],[9.8,23.6],[9.4,20.6],[8.9,17.5],[7.2,15.2],[6.1,12.4],[4.9,9.6],[4.6,6.7],[7.2,5.4],[10.2,4.9],[13.2,4.6],[15.1,7.0],[16.8,9.5],[18.5,12.0],[20.3,14.5],[22.5,16.6],[24.7,18.7],[26.9,20.8],[29.1,23.0],[31.3,25.1],[33.6,27.0],[36.6,27.1],[39.2,28.7],[42.2,28.8],[45.3,28.9],[48.3,28.9],[51.4,29.0],[54.4,29.0],[57.5,29.1],[60.5,29.1],[63.6,29.2],[66.6,29.4],[68.3,31.5],[67.2,34.2],[64.7,35.8],[61.7,36.4]],starts:[[60,36],[60,38]],haz:[{"t":"sable","x":68.9,"y":31.4,"r":1.1},{"t":"sable","x":27.3,"y":37.2,"r":1},{"t":"huile","x":13.2,"y":4.2,"r":0.9}],labels:[[27.9,39.6,"Rettifilo"],[18.7,32.8,"Curva Grande"],[14.1,17.8,"Roggia"],[9.6,9.2,"Lesmo"],[35.0,32.3,"Ascari"],[60.0,32.3,"Parabolica"]]},
+  dijon:{name:'Dijon-Prenois',cat:'f1',theme:'vignes',W:69,H:38,w:2.4,info:'vallons de Bourgogne',
     pts:[[36,34],[14.8,34],[7.3,33.5],[4.6,31.1],[4.3,26.8],[6.2,23.5],[10.6,21.7],[14.8,21.1,2.2],[18.2,19.9,2.2],[22.8,19.5,2.2],[27.1,20.8],[30.4,21.5],[31.7,19.5,2.1],[32.1,12.6,2],[32.8,6.8,2],[34.8,4.3,2],[37.1,5.3,2],[37.8,9.3,2],[38.4,14.8,2],[40.2,17.5],[43.7,18.4],[48.2,17.3],[52.6,14.6],[55.4,13.5],[59.3,15.5],[62.4,19.5],[64.6,24.3],[65.1,29.3],[63.2,32.8],[59.3,34],[48.2,34]],
     starts:[[37,33],[37,35]],
     haz:[{t:'sable',x:2.6,y:28.5,r:1},{t:'sable',x:34.8,y:2.6,r:.9},{t:'huile',x:57,y:14.6,r:.8}],
     labels:[[10,28.5,'Villeroy'],[17.5,15.6,'Sablières'],[27.4,11,'Bretelle'],[42,5,'Parabolique'],[48,21,'Gorgeolles'],[55.4,9.6,'la Combe'],[58.6,26,'Pouas']]},
-  spa:{name:'Spa-Francorchamps',cat:'f1',theme:'f1',W:54,H:48,w:2.4,info:'Eau Rouge et la forêt',
-    pts:[[16,6],[29,6],[33,7,2.2],[35,10,2],[32,13,2],[24,13],[20,15,2.2],[21,20,2.2],[31,31],[35,32],[37,35,2.2],[41,36],[46,38],[48,41,2],[45,44,2],[38,43],[30,43],[24,41],[18,42],[12,40],[8,35],[6,26],[7,16],[10,11,2],[12,8,2]],
-    starts:[[15,5],[15,7]],
-    haz:[{t:'sable',x:36.4,y:10.5,r:1},{t:'sable',x:49.2,y:41.5,r:1},{t:'huile',x:23,y:42,r:.9}],
-    labels:[[40,4.5,'La Source'],[27.6,18.4,'Eau Rouge'],[33.5,24,'Kemmel'],[50.5,35,'Rivage'],[14,30,'Blanchimont']]},
+  spa:{name:"Spa-Francorchamps",cat:"f1",theme:"ardennes",W:61,H:48,w:2.4,info:"Eau Rouge et la forêt",pts:[[11.5,38.6],[9.1,40.6],[6.9,42.7],[4.4,43.0],[4.7,39.9],[5.3,36.9],[6.8,34.2],[8.6,31.7],[10.4,29.3],[11.6,26.5],[14.0,24.8],[16.1,22.7],[18.1,20.4],[20.0,18.1],[22.4,16.2],[25.0,14.6],[27.5,13.0],[30.0,11.3],[32.5,9.6],[35.0,7.9],[37.5,6.1],[40.3,5.5],[43.1,5.2,2.0],[46.0,4.4,2.0],[48.6,5.9,2.0],[51.0,7.9,2.0],[52.9,10.2,2.0],[50.8,11.7,2.0],[48.3,10.1,2.0],[45.4,10.5,2.0],[43.1,12.2,2.0],[40.6,13.4,2.0],[37.9,14.7],[35.3,16.2],[34.7,18.9],[36.0,21.4],[38.6,22.6],[41.6,22.9],[44.6,23.2],[47.5,23.6],[49.1,25.8],[49.7,28.6],[52.5,29.6],[55.5,30.3],[56.3,32.9],[55.1,35.7],[52.4,36.7],[49.4,36.4],[46.5,35.4],[43.9,33.9],[41.6,32.1],[39.3,30.1],[36.7,28.7],[33.8,27.9],[30.9,27.6],[28.0,28.3],[25.7,30.2],[23.3,32.1],[20.7,33.5],[17.9,34.8],[15.4,34.3],[13.3,36.2]],starts:[[12,37],[13,39]],haz:[{"t":"sable","x":3.4,"y":44.8,"r":1},{"t":"huile","x":35.0,"y":17.5,"r":0.9},{"t":"sable","x":56.5,"y":33.2,"r":1}],labels:[[10.0,45.1,"La Source"],[4.6,28.5,"Eau Rouge"],[19.0,15.4,"Kemmel"],[40.4,1.7,"Les Combes"],[49.4,15.4,"Rivage"],[40.9,18.8,"Pouhon"],[34.2,31.9,"Blanchimont"],[51.6,32.1,"Stavelot"]]},
   monaco:{name:'Monaco',cat:'f1',theme:'monaco',W:58,H:40,w:1.9,info:'étroit, le port et le tunnel',
     pts:[[12,20],[25,20],[28.5,18],[30,12],[27.5,8],[31,4.5],[38,5],[42,8.5],[48,9.5],[52,11.5,1.7],[50,14.5,1.7],[46,15],[44.5,19],[49,24],[51,29],[46,33],[36,34],[32,32],[29,34],[24,33],[20,30],[17,31],[13,29],[9,31],[5.5,28],[6,23]],
     starts:[[11,19],[11,21]],
@@ -445,9 +443,9 @@ const CIRCUITS={
     sea:[[0,37.6],[30,37.6],[38,36.9],[47,36.2],[53.5,33],[58,31],[58,40],[0,40]],
     labels:[[34.5,15.5,'Sainte-Dévote'],[35,2,'Casino'],[55.5,15.5,'Épingle'],[19,25.6,'Port'],[3,34.5,'Rascasse']]},
   // circuits dessinés par Mathieu (photos du 4 décembre)
-  etoile:{name:"L'étoile",cat:"perso",theme:"foret",W:63,H:55,w:2.5,info:"dessiné par Mathieu",haz:[],pts:[[18.1,6.3],[21.3,6.8,2.6],[24.3,8.1],[27.0,9.9,2.4],[29.7,11.6,2.4],[32.8,12.2,2.6],[35.7,10.7,2.0],[38.2,8.6,2.0],[40.8,6.6,2.0],[43.8,5.6,2.0],[47.1,5.4],[50.2,6.2,3.1],[51.9,8.8,2.6],[52.1,12.0,2.2],[51.3,15.1,2.0],[50.4,18.2,2.2],[49.1,21.2,3.0],[51.0,22.4,3.3],[53.8,23.9,3.0],[56.1,26.1,3.0],[57.2,29.2,2.7],[57.1,32.4,3.0],[55.1,34.8,3.3],[52.2,36.4,3.4],[49.0,37.1,3.4],[45.8,37.4,3.4],[42.6,38.0,3.4],[39.7,39.4,3.4],[37.4,41.7,3.3],[35.7,44.5,2.7],[34.0,47.2,2.6],[31.5,49.2,2.0],[28.3,49.5,2.0],[25.2,48.6,2.0],[23.1,46.1,2.7],[21.8,43.2,2.8],[19.7,40.6,2.8],[17.2,38.6,2.8],[14.4,37.0],[11.4,35.8,2.2],[8.5,34.3,2.3],[6.0,32.2,2.3],[5.4,29.1,2.3],[6.9,26.3,2.2],[9.7,24.8,2.0],[12.6,23.3,2.3],[14.4,20.7,2.3],[13.7,17.5,2.0],[12.5,14.5,2.0],[11.7,11.4,2.0],[12.2,8.3,2.3],[14.9,6.6,2.6]],starts:[[17,7],[17,5]]},
-  meandres:{name:"Les méandres",cat:"perso",theme:"paris",W:67,H:44,w:2.5,info:"dessiné par Mathieu",haz:[],pts:[[6.1,23.9,2.0],[5.4,27.0,2.0],[7.3,29.6,2.8],[8.3,32.6,3.4],[10.4,34.9,3.4],[13.6,34.4,2.3],[16.7,33.4,2.1],[19.5,32.0,2.1],[22.7,31.2,2.3],[25.4,32.7],[27.7,35.0],[30.3,36.8],[33.5,37.3,2.6],[36.7,37.1,2.7],[39.9,36.2,2.4],[42.7,34.8,2.3],[45.8,33.7,2.4],[48.9,33.3,2.9],[51.5,35.2,2.6],[54.3,36.8,2.8],[57.4,37.7,3.4],[60.3,36.6,3.4],[61.1,33.5,3.2],[61.3,30.3,3.1],[61.0,27.1,3.3],[60.3,23.9,3.2],[59.6,20.8,3.2],[58.7,17.7,3.4],[57.3,14.8,3.4],[55.0,12.5,3.4],[54.2,9.5,2.7],[54.2,6.2,2.7],[51.5,5.4],[48.2,5.7,2.1],[45.0,6.1,2.1],[41.9,7.0,2.3],[39.4,8.9,2.0],[37.1,11.3,2.0],[34.5,13.1,2.0],[31.3,13.9,2.0],[28.2,14.3,2.2],[25.1,13.5,2.2],[22.3,11.9,2.2],[19.9,9.8,2.4],[16.7,9.2],[13.6,10.1,2.4],[11.0,12.0,2.2],[9.8,15.0,2.0],[8.6,18.0,2.0],[7.3,20.9,2.0]],starts:[[5,23],[7,23]]},
-  vague:{name:"La vague",cat:"perso",theme:"rallye",W:73,H:50,w:2.5,info:"dessiné par Mathieu",haz:[],pts:[[12.6,26.7,2.0],[15.7,26.1,2.0],[17.6,23.9,2.8],[19.1,20.9,3.2],[20.8,18.2,3.3],[23.3,16.1,3.0],[26.3,15.2],[29.6,15.3,2.1],[32.8,15.3,2.0],[36.1,15.0,2.0],[39.1,13.9,2.1],[41.2,11.5,2.1],[43.0,8.8,2.3],[45.2,6.5,2.4],[48.3,5.4],[51.5,5.9,2.0],[54.7,6.3,2.0],[57.9,6.4,2.0],[61.2,6.2,2.0],[64.4,5.8,2.0],[67.3,5.9,2.8],[66.8,9.1,2.0],[65.4,12.0,2.4],[63.4,14.5,3.0],[60.7,16.4,3.0],[57.7,17.4,2.8],[54.8,18.8,3.3],[52.5,21.1,3.4],[51.1,24.0,3.4],[49.4,26.8,3.4],[47.1,29.0,3.4],[44.3,30.6,3.4],[41.1,31.3,3.1],[38.0,31.9,3.2],[35.0,33.1,3.4],[32.6,35.3,3.2],[30.7,37.9,3.4],[28.3,40.1,3.4],[25.6,41.9,3.4],[22.6,43.1,3.1],[19.5,43.9,3.0],[16.3,44.5,2.6],[13.1,44.3,2.1],[9.8,43.9,2.0],[7.0,42.6,2.0],[5.4,39.8,2.0],[5.4,36.6,2.0],[5.7,33.4,2.0],[7.6,30.8,2.0],[10.1,28.7,2.0]],starts:[[12,28],[11,26]]}
+  etoile:{name:"L'étoile",cat:"perso",theme:"desert",W:63,H:55,w:2.5,info:"dessiné par Mathieu",haz:[],pts:[[18.1,6.3],[21.3,6.8,2.6],[24.3,8.1],[27.0,9.9,2.4],[29.7,11.6,2.4],[32.8,12.2,2.6],[35.7,10.7,2.0],[38.2,8.6,2.0],[40.8,6.6,2.0],[43.8,5.6,2.0],[47.1,5.4],[50.2,6.2,3.1],[51.9,8.8,2.6],[52.1,12.0,2.2],[51.3,15.1,2.0],[50.4,18.2,2.2],[49.1,21.2,3.0],[51.0,22.4,3.3],[53.8,23.9,3.0],[56.1,26.1,3.0],[57.2,29.2,2.7],[57.1,32.4,3.0],[55.1,34.8,3.3],[52.2,36.4,3.4],[49.0,37.1,3.4],[45.8,37.4,3.4],[42.6,38.0,3.4],[39.7,39.4,3.4],[37.4,41.7,3.3],[35.7,44.5,2.7],[34.0,47.2,2.6],[31.5,49.2,2.0],[28.3,49.5,2.0],[25.2,48.6,2.0],[23.1,46.1,2.7],[21.8,43.2,2.8],[19.7,40.6,2.8],[17.2,38.6,2.8],[14.4,37.0],[11.4,35.8,2.2],[8.5,34.3,2.3],[6.0,32.2,2.3],[5.4,29.1,2.3],[6.9,26.3,2.2],[9.7,24.8,2.0],[12.6,23.3,2.3],[14.4,20.7,2.3],[13.7,17.5,2.0],[12.5,14.5,2.0],[11.7,11.4,2.0],[12.2,8.3,2.3],[14.9,6.6,2.6]],starts:[[17,7],[17,5]]},
+  meandres:{name:"Les méandres",cat:"perso",theme:"campagne",W:67,H:44,w:2.5,info:"dessiné par Mathieu",haz:[],pts:[[6.1,23.9,2.0],[5.4,27.0,2.0],[7.3,29.6,2.8],[8.3,32.6,3.4],[10.4,34.9,3.4],[13.6,34.4,2.3],[16.7,33.4,2.1],[19.5,32.0,2.1],[22.7,31.2,2.3],[25.4,32.7],[27.7,35.0],[30.3,36.8],[33.5,37.3,2.6],[36.7,37.1,2.7],[39.9,36.2,2.4],[42.7,34.8,2.3],[45.8,33.7,2.4],[48.9,33.3,2.9],[51.5,35.2,2.6],[54.3,36.8,2.8],[57.4,37.7,3.4],[60.3,36.6,3.4],[61.1,33.5,3.2],[61.3,30.3,3.1],[61.0,27.1,3.3],[60.3,23.9,3.2],[59.6,20.8,3.2],[58.7,17.7,3.4],[57.3,14.8,3.4],[55.0,12.5,3.4],[54.2,9.5,2.7],[54.2,6.2,2.7],[51.5,5.4],[48.2,5.7,2.1],[45.0,6.1,2.1],[41.9,7.0,2.3],[39.4,8.9,2.0],[37.1,11.3,2.0],[34.5,13.1,2.0],[31.3,13.9,2.0],[28.2,14.3,2.2],[25.1,13.5,2.2],[22.3,11.9,2.2],[19.9,9.8,2.4],[16.7,9.2],[13.6,10.1,2.4],[11.0,12.0,2.2],[9.8,15.0,2.0],[8.6,18.0,2.0],[7.3,20.9,2.0]],starts:[[5,23],[7,23]]},
+  vague:{name:"La vague",cat:"perso",theme:"plage",W:73,H:50,w:2.5,info:"dessiné par Mathieu",haz:[],sea:[[58,27],[50,36],[40,44],[29.7,50],[73,50],[73,18.2],[66,20]],labels:[[64,40,"la mer"]],pts:[[12.6,26.7,2.0],[15.7,26.1,2.0],[17.6,23.9,2.8],[19.1,20.9,3.2],[20.8,18.2,3.3],[23.3,16.1,3.0],[26.3,15.2],[29.6,15.3,2.1],[32.8,15.3,2.0],[36.1,15.0,2.0],[39.1,13.9,2.1],[41.2,11.5,2.1],[43.0,8.8,2.3],[45.2,6.5,2.4],[48.3,5.4],[51.5,5.9,2.0],[54.7,6.3,2.0],[57.9,6.4,2.0],[61.2,6.2,2.0],[64.4,5.8,2.0],[67.3,5.9,2.8],[66.8,9.1,2.0],[65.4,12.0,2.4],[63.4,14.5,3.0],[60.7,16.4,3.0],[57.7,17.4,2.8],[54.8,18.8,3.3],[52.5,21.1,3.4],[51.1,24.0,3.4],[49.4,26.8,3.4],[47.1,29.0,3.4],[44.3,30.6,3.4],[41.1,31.3,3.1],[38.0,31.9,3.2],[35.0,33.1,3.4],[32.6,35.3,3.2],[30.7,37.9,3.4],[28.3,40.1,3.4],[25.6,41.9,3.4],[22.6,43.1,3.1],[19.5,43.9,3.0],[16.3,44.5,2.6],[13.1,44.3,2.1],[9.8,43.9,2.0],[7.0,42.6,2.0],[5.4,39.8,2.0],[5.4,36.6,2.0],[5.7,33.4,2.0],[7.6,30.8,2.0],[10.1,28.7,2.0]],starts:[[12,28],[11,26]]}
 };
 const GP_SETS={maison:{name:'Grand Prix maison',stages:['boucle','epingles','col','gorges']},f1:{name:'Championnat F1',stages:['monza','dijon','spa','monaco']},perso:{name:'Grand Prix de Mathieu',stages:['etoile','meandres','vague']}};
 const GP_STAGES=GP_SETS.maison.stages;
@@ -457,7 +455,13 @@ const THEMES={
   desert:{name:'Égypte',ground:'#e6c184',stripe:'#dfb877',road:'#6d655b',curb:['#e8772e','#ffffff'],line:'#f4e3c0'},
   rallye:{name:'Rallye',ground:'#6f9a4f',stripe:'#68924a',road:'#a67b4f',curb:['#7c5a38','#86623e'],line:'#c99a6a'},
   f1:{name:'Circuit F1',ground:'#4f9a44',stripe:'#57a54b',road:'#3e4249',curb:['#e23b3b','#ffffff'],line:'#ffffff'},
-  monaco:{name:'Monaco',ground:'#d8d0bf',stripe:'#d1c8b6',road:'#474a51',curb:['#e23b3b','#ffffff'],line:'#ffffff'}
+  monaco:{name:'Monaco',ground:'#d8d0bf',stripe:'#d1c8b6',road:'#474a51',curb:['#e23b3b','#ffffff'],line:'#ffffff'},
+  neige:{name:'Montagne enneigée',ground:'#e9eff4',stripe:'#e1e9ef',road:'#59606b',curb:['#e23b3b','#ffffff'],line:'#ffffff'},
+  vignes:{name:'Vignes de Bourgogne',ground:'#a3b860',stripe:'#9ab058',road:'#45494f',curb:['#8e2c48','#ffffff'],line:'#ffffff'},
+  ardennes:{name:'Forêt des Ardennes',ground:'#3f7a3c',stripe:'#3a7337',road:'#3f434a',curb:['#e23b3b','#ffffff'],line:'#ffffff'},
+  campagne:{name:'Campagne',ground:'#8fc05c',stripe:'#87b855',road:'#55595f',curb:['#f2b33d','#ffffff'],line:'#ffffff'},
+  plage:{name:'Bord de mer',ground:'#ecd59c',stripe:'#e6ce93',road:'#5b5853',curb:['#1f9bd1','#ffffff'],line:'#ffffff'},
+  france:{name:'Carte de France',ground:'#6fa957',stripe:'#69a252',road:'#3f434a',curb:['#2b59c3','#ffffff'],line:'#e23b3b'}
 };
 const COLORS={rouge:{n:'Rouge',v:'#ff4d5e',p:0},bleu:{n:'Bleu',v:'#4d9dff',p:0},vert:{n:'Vert',v:'#25a95f',p:0},orange:{n:'Orange',v:'#f2781e',p:0},
   violet:{n:'Violet',v:'#8b5cf6',p:40},rose:{n:'Rose',v:'#ec4899',p:40},turquoise:{n:'Turquoise',v:'#0ea5b7',p:40},bordeaux:{n:'Bordeaux',v:'#b3283f',p:60},
@@ -520,7 +524,8 @@ function trace(c,p,tx,ty){
 function decor(c,theme){
   c.decs=c.decs||{};if(c.decs[theme])return c.decs[theme];
   let seed=c.W*97+c.H;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
-  const wet=(x,y,r)=>[c.sea,c.harbor].some(pl=>pl&&distPoly(pl,x,y)<r+.3);
+  const wet=(x,y,r)=>[c.sea,c.harbor,...(c.seas||[])].some(pl=>pl&&distPoly(pl,x,y)<r+.3);
+  const lab=(x,y,r)=>(c.labels||[]).some(([lx,ly,t])=>Math.abs(x-lx)<t.length*.25+r&&Math.abs(y-ly+.3)<.6+r);
   const stands=[],busy=(x,y,r)=>stands.some(q=>{const a=q.ang*Math.PI/180,dx=x-q.cx,dy=y-q.cy,u=dx*Math.cos(a)+dy*Math.sin(a),v=-dx*Math.sin(a)+dy*Math.cos(a);return Math.abs(u)<q.len/2+r+.3&&Math.abs(v)<q.dep/2+r+.3});
   const ctr=c.pts.reduce((m,p)=>[m[0]+p[0]/c.pts.length,m[1]+p[1]/c.pts.length],[0,0]);
   const tryStand=(g,f,side,len,kind)=>{
@@ -528,20 +533,24 @@ function decor(c,theme){
     const ok=[-.5,-.25,0,.25,.5].every(t=>[-1,0,1].every(e=>{const x=cx+g.ux*len*t-g.uy*dep/2*e,y=cy+g.uy*len*t+g.ux*dep/2*e;
       return x>.4&&y>.4&&x<c.W-.4&&y<c.H-.4&&proj(c,x,y).m>.42&&!wet(x,y,0)&&!(c.ravine&&distPoly(c.ravine,x,y)<.5)&&!busy(x,y,0)}));
     if(ok)stands.push({cx,cy,len,ang,kind,dep});return ok};
-  const g0=c.segs[0],pro=theme==='f1'||theme==='monaco';
+  const g0=c.segs[0],pro=['f1','monaco','vignes','ardennes'].includes(theme);
   for(const side of[1,-1])if(tryStand(g0,.4,side,Math.min(10,g0.l*.6),'stand')){if(pro)tryStand(g0,.45,-side,Math.min(12,g0.l*.7),'pits');break}
-  const extra=pro?6:theme==='rallye'?0:2;
+  const extra=pro?6:theme==='rallye'||theme==='france'?0:2;
   c.segs.slice(1).filter(g=>g.l>=6.5).sort((p,q)=>q.l-p.l).forEach(g=>{if(stands.length>=extra+2)return;
     const mx=g.a[0]+g.ux*g.l/2,my=g.a[1]+g.uy*g.l/2,out=(-g.uy*(mx-ctr[0])+g.ux*(my-ctr[1]))>0?1:-1;
     tryStand(g,.5,out,Math.min(8,g.l*.55),'stand')||tryStand(g,.5,-out,Math.min(7,g.l*.5),'stand')});
-  const trees=[],big=theme==='paris'||theme==='monaco',free=(x,y,r)=>!(c.ravine&&distPoly(c.ravine,x,y)<r+.3)&&!wet(x,y,r)&&!busy(x,y,r)&&proj(c,x,y).m>=r+.5&&!trees.some(q=>Math.hypot(q.x-x,q.y-y)<q.r+r+.3)&&x>r&&y>r&&x<c.W-r&&y<c.H-r;
+  const trees=[],big=theme==='paris'||theme==='monaco',free=(x,y,r)=>!(c.ravine&&distPoly(c.ravine,x,y)<r+.3)&&!wet(x,y,r)&&!lab(x,y,r)&&!busy(x,y,r)&&proj(c,x,y).m>=r+.5&&!trees.some(q=>Math.hypot(q.x-x,q.y-y)<q.r+r+.3)&&x>r&&y>r&&x<c.W-r&&y<c.H-r;
   if(theme==='desert'){const want=[['sphinx',1.7],['pyramid',2.6],['pyramid',2.1],['pyramid',1.6]];
     for(const[t,r0] of want)for(let k=0;k<400;k++){const x=1+rnd()*(c.W-2),y=1+rnd()*(c.H-2);if(free(x,y,r0*(t==='pyramid'?1.5:1.1))){trees.push({x,y,r:r0,t,rot:0});break}}}
-  const want=theme==='f1'?Math.round(c.W*c.H/38):big?34:46;
-  for(let k=0;k<900&&trees.length<want;k++){
+  if(theme==='france'&&c.eiffel)trees.push({x:c.eiffel[0],y:c.eiffel[1]-1.3,r:1.2,t:'eiffel',rot:0});
+  const want=theme==='f1'?Math.round(c.W*c.H/38):theme==='ardennes'?Math.round(c.W*c.H/16):theme==='france'?70:big?34:46;
+  for(let k=0;k<(theme==='ardennes'?3000:1200)&&trees.length<want;k++){
     const x=1+rnd()*(c.W-2),y=1+rnd()*(c.H-2),r=big?.9+rnd()*.7:.55+rnd()*.6,a=rnd();
-    let t=theme==='paris'?(a<.75?'building':'tree'):theme==='monaco'?(a<.72?'villa':'palm'):theme==='desert'?(a<.6?'palm':'rock'):theme==='rallye'?'pine':(theme==='f1'&&a<.25?'pine':'tree');
-    const rr=t==='palm'?.75:r;
+    if(theme==='france'&&!inPoly(c.pts,x,y))continue;
+    let t=theme==='paris'?(a<.75?'building':'tree'):theme==='monaco'?(a<.72?'villa':'palm'):theme==='desert'?(a<.6?'palm':'rock'):theme==='rallye'?'pine':
+      theme==='neige'?(a<.7?'snowpine':a<.85?'chalet':'stone'):theme==='vignes'?(a<.62?'vine':a<.72?'farm':'tree'):theme==='ardennes'?(a<.85?'pine':'tree'):
+      theme==='campagne'?(a<.4?'field':a<.5?'farm':'tree'):theme==='plage'?(a<.45?'parasol':a<.8?'palm':'rock'):theme==='france'?(a<.45?'tree':a<.75?'field':'vine'):(theme==='f1'&&a<.25?'pine':'tree');
+    const rr=t==='palm'?.75:t==='parasol'?.6+rnd()*.25:t==='field'||t==='vine'?1.1+rnd()*.6:t==='farm'||t==='chalet'?.8+rnd()*.3:theme==='ardennes'?.6+rnd()*.5:r;
     if(!free(x,y,rr))continue;
     trees.push({x,y,r:rr,t,rot:rnd()<.5?0:90,v:Math.floor(rnd()*4)});
   }
@@ -553,8 +562,8 @@ function decor(c,theme){
   }
   // bateaux : yachts au port, voiliers en mer
   const boats=[];
-  for(const[pl,n,kind] of[[c.harbor,9,'yacht'],[c.sea,6,'sail']])if(pl)for(let k=0;k<600&&boats.filter(q=>q.kind===kind).length<n;k++){
-    const x=rnd()*c.W,y=rnd()*c.H;if(!inPoly(pl,x,y)||edgeDist(pl,x,y)<1||boats.some(q=>Math.hypot(q.x-x,q.y-y)<1.6))continue;
+  for(const[pl,n,kind] of[[c.harbor,9,'yacht'],[c.sea,6,'sail'],...(c.seas||[]).map(p=>[p,6,'sail'])])if(pl)for(let k=0,got=0;k<600&&got<n;k++){
+    const x=rnd()*c.W,y=rnd()*c.H;if(!inPoly(pl,x,y)||edgeDist(pl,x,y)<1||boats.some(q=>Math.hypot(q.x-x,q.y-y)<1.6)||(c.isles||[]).some(p=>distPoly(p,x,y)<1)||lab(x,y,.6))continue;got++;
     boats.push({x,y,kind,rot:kind==='yacht'?(rnd()<.5?0:180)+(rnd()-.5)*20:-30+rnd()*60})}
   return c.decs[theme]={trees,stand:stands[0]||null,stands,boats};
 }
@@ -563,7 +572,7 @@ function pathPts(p){return p.path.split(';').map(q=>q.split(',').map(Number))}
 const movesOf=p=>p.path.split(';').length-1;
 function newGame(cid,names,theme,gp,o){o=o||{};
   const c=CIRCUITS[cid],[a,b]=c.starts,mid=[Math.round((a[0]+b[0])/2),Math.round((a[1]+b[1])/2)],S=o.ghost?[mid,mid]:c.starts;
-  return{id:Math.random().toString(36).slice(2,10),circuit:cid,theme:THEMES[theme]?theme:c.theme,gp:gp||null,style:o.style==='solo'?'solo':'simul',round:0,picks:{},over:false,result:'',msg:'',n:0,
+  return{id:Math.random().toString(36).slice(2,10),circuit:cid,theme:c.theme,gp:gp||null,style:o.style==='solo'?'solo':'simul',round:0,picks:{},over:false,result:'',msg:'',n:0,
     looks:o.looks?{0:o.looks[0],1:o.looks[1]}:null,
     ghost:!!o.ghost,players:S.map(([x,y],i)=>({name:names[i]||DEFAULT_NAMES[i],x,y,vx:0,vy:0,path:x+','+y,cp:0,done:false,finT:1,crashes:0,skip:0,oil:false}))};
 }
@@ -577,7 +586,7 @@ function candidates(st,i){
   }
   return out;
 }
-const themeOf=st=>THEMES[st.theme]?st.theme:CIRCUITS[st.circuit].theme;
+const themeOf=st=>CIRCUITS[st.circuit].theme;
 const pickOf=(st,i)=>st.players[i].skip>0&&!st.over?'wait':((st.picks&&st.picks[i])||'');
 // Joue le coup pk du pilote i (calculé sur st, écrit dans s)
 function stepPlayer(st,s,i,pk,notes){
@@ -761,12 +770,13 @@ function raceFacts(st,i){
   for(let k=1;k<pts.length;k++){const d=Math.hypot(pts[k][0]-pts[k-1][0],pts[k][1]-pts[k-1][1]);dist+=d;top=Math.max(top,d);if(d&&inHaz(c,pts[k][0],pts[k][1],'huile'))oil++;if(d&&inHaz(c,pts[k][0],pts[k][1],'sable'))sand++}
   return{moves:pts.length-1,top,dist,oil,sand,done:p.done,crashes:p.crashes};
 }
-let lastGains={id:'',txt:''};
+let lastGains={id:'',txt:'',per:{}};
+const COIN='<svg class="coin" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#e0a91a"/><circle cx="10" cy="10" r="7" fill="#ffd23f"/><path d="M12.6 7.2A3.6 3.6 0 1 0 12.6 12.8" fill="none" stroke="#a5750a" stroke-width="2.2" stroke-linecap="round"/></svg>';
 // À l'arrivée : statistiques et crédits de chaque pilote de cet appareil (une seule fois par course)
 function recordRace(st){
   if(!st.over||!st.id)return;
   let done=[];try{done=JSON.parse(store.get('cac-recorded')||'[]')}catch(e){}
-  const seats=mode==='local'?[0,1]:(seat===0||seat===1?[seat]:[]),w=winnerOf(st),txt=[];
+  const seats=mode==='local'?[0,1]:(seat===0||seat===1?[seat]:[]),w=winnerOf(st),txt=[],per={};
   if(profKey(st.players[0].name)===profKey(st.players[1].name))return;
   for(const i of seats){
     const tag=st.id+':'+i;if(done.includes(tag))continue;done.push(tag);
@@ -784,10 +794,10 @@ function recordRace(st){
     const ok=profKey(o.name);if(ok&&!DEFAULT_NAMES.map(profKey).includes(ok)){const V=S.vs[ok]=Object.assign({name:o.name,w:0,l:0,d:0},S.vs[ok]);V.name=o.name;V[res==='V'?'w':res==='D'?'l':'d']++}
     S.hist=[{at:Date.now(),c:st.circuit,o:o.name,r:res,m:F.moves,s:st.style==='solo'?'p':'c',cr}].concat(S.hist||[]).slice(0,40);
     S.earned+=cr;prof.credits+=cr;prof.stats=S;saveProfile(prof);
-    txt.push('+'+cr+' crédits pour '+P.name+(why.length?' ('+why.join(', ')+')':''));
+    txt.push('+'+cr+' crédits pour '+P.name+(why.length?' ('+why.join(', ')+')':''));per[i]={cr,why};
   }
   store.set('cac-recorded',JSON.stringify(done.slice(-400)));
-  if(txt.length)lastGains={id:st.id,txt:txt.join(' · ')};
+  if(txt.length)lastGains={id:st.id,txt:txt.join(' · '),per};
 }
 
 // Qui doit choisir sur cet appareil maintenant ?
@@ -979,6 +989,14 @@ function scene(c,th,car,pf,grid){
       if(t.t==='rock')return'<ellipse cx="'+(x+.15)+'" cy="'+(y+.2)+'" rx="'+r+'" ry="'+r*.7+'" fill="#000" opacity=".2"/><ellipse cx="'+x+'" cy="'+y+'" rx="'+r+'" ry="'+r*.7+'" fill="#a57f52"/><ellipse cx="'+(x-r*.25)+'" cy="'+(y-r*.2)+'" rx="'+r*.5+'" ry="'+r*.3+'" fill="#c49a68"/>';
       if(t.t==='hay')return'<g transform="translate('+x+' '+y+') rotate('+t.rot+')"><rect x="-.5" y="-.28" width="1" height=".56" rx=".12" fill="#d9b45a"/><path d="M-.25-.28V.28M0-.28V.28M.25-.28V.28" stroke="#b8923c" stroke-width=".06"/></g>';
       if(t.t==='villa'){const bw=r*1.8,bh=r*1.4,roof=['#d9774b','#e0a458','#c75b4a','#e8c27a'][t.v||0];return'<g transform="translate('+x+' '+y+') rotate('+t.rot+')"><rect x="'+(-bw/2+.2)+'" y="'+(-bh/2+.25)+'" width="'+bw+'" height="'+bh+'" fill="#000" opacity=".22"/><rect x="'+(-bw/2)+'" y="'+(-bh/2)+'" width="'+bw+'" height="'+bh+'" fill="#f3ead8"/><path d="M'+(-bw/2+.12)+' '+(-bh/2+.12)+'H'+(bw/2-.12)+'L'+(bw/2-.12)+' '+(bh/2-.12)+'H'+(-bw/2+.12)+'Z" fill="'+roof+'"/><path d="M'+(-bw/2+.12)+' 0H'+(bw/2-.12)+'" stroke="#000" stroke-opacity=".18" stroke-width=".1"/></g>'}
+      if(t.t==='snowpine')return sh+'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="#2d5a3d"/><circle cx="'+x+'" cy="'+y+'" r="'+r*.62+'" fill="#3c7350"/><circle cx="'+(x-r*.25)+'" cy="'+(y-r*.25)+'" r="'+r*.4+'" fill="#f4f8fb" opacity=".92"/><circle cx="'+(x+r*.4)+'" cy="'+(y+r*.15)+'" r="'+r*.2+'" fill="#f4f8fb" opacity=".85"/>';
+      if(t.t==='stone')return'<ellipse cx="'+(x+.15)+'" cy="'+(y+.2)+'" rx="'+r+'" ry="'+r*.7+'" fill="#000" opacity=".18"/><ellipse cx="'+x+'" cy="'+y+'" rx="'+r+'" ry="'+r*.7+'" fill="#8d959e"/><ellipse cx="'+(x-r*.2)+'" cy="'+(y-r*.2)+'" rx="'+r*.55+'" ry="'+r*.32+'" fill="#f4f8fb"/>';
+      if(t.t==='chalet'||t.t==='farm'){const bw=r*2,bh=r*1.4,sn=t.t==='chalet';return'<g transform="translate('+x+' '+y+') rotate('+t.rot+')"><rect x="'+(-bw/2+.2)+'" y="'+(-bh/2+.25)+'" width="'+bw+'" height="'+bh+'" fill="#000" opacity=".22"/><rect x="'+(-bw/2)+'" y="'+(-bh/2)+'" width="'+bw+'" height="'+bh+'" fill="'+(sn?'#7a4a2a':'#b7412e')+'"/><rect x="'+(-bw/2)+'" y="'+(-bh/2)+'" width="'+bw+'" height="'+bh/2+'" fill="'+(sn?'#f4f8fb':'#cf5a3f')+'"/><path d="M'+(-bw/2)+' 0H'+bw/2+'" stroke="#000" stroke-opacity=".25" stroke-width=".1"/>'+(sn?'':'<circle cx="'+(bw/2+.45)+'" cy="'+(-bh/4)+'" r=".42" fill="#c9c2b5" stroke="#9d968a" stroke-width=".08"/>')+'</g>'}
+      if(t.t==='vine'||t.t==='field'){const bw=r*2.1,bh=r*1.4,v=t.t==='vine',col=v?'#8a6a3f':['#e8c95a','#a7763f','#b4d36a','#b99ad8'][t.v||0],ln=v?'#3f7d2c':['#cfae3e','#8c6232','#97b955','#9a7cc0'][t.v||0];
+        return'<g transform="translate('+x+' '+y+') rotate('+t.rot+')"><rect x="'+(-bw/2)+'" y="'+(-bh/2)+'" width="'+bw+'" height="'+bh+'" rx=".15" fill="'+col+'"/>'+Array.from({length:Math.max(2,Math.floor(bh/.42))},(_,k)=>'<path d="M'+(-bw/2+.2)+' '+(-bh/2+.22+k*.42)+'H'+(bw/2-.2)+'" stroke="'+ln+'" stroke-width="'+(v?.22:.12)+'" stroke-linecap="round"/>').join('')+'</g>'}
+      if(t.t==='parasol'){const c2=['#ff4d5e','#1f9bd1','#f2b33d','#25a95f'][t.v||0];let w='';for(let k=0;k<4;k++){const a0=k*Math.PI/2,a1=a0+Math.PI/4;w+='<path d="M'+x+' '+y+'L'+(x+r*Math.cos(a0))+' '+(y+r*Math.sin(a0))+'A'+r+' '+r+' 0 0 1 '+(x+r*Math.cos(a1))+' '+(y+r*Math.sin(a1))+'Z" fill="#fff"/>'}
+        return'<circle cx="'+(x+.2)+'" cy="'+(y+.25)+'" r="'+r+'" fill="#000" opacity=".18"/><circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+c2+'"/>'+w+'<circle cx="'+x+'" cy="'+y+'" r=".08" fill="#333"/>'}
+      if(t.t==='eiffel'){const p='M-1.1 1.2L-.28-1.5L0-2.3L.28-1.5L1.1 1.2H.62Q0 .1-.62 1.2Z';return'<g transform="translate('+x+' '+y+') scale('+r+')"><path d="'+p+'" fill="#000" opacity=".22" transform="translate(.18 .15)"/><path d="'+p+'" fill="#7a5a3a"/><rect x="-.72" y="-.1" width="1.44" height=".22" fill="#5a4129"/><rect x="-.42" y="-.95" width=".84" height=".18" fill="#5a4129"/></g>'}
       if(t.t==='pine')return sh+'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="#24502c"/><circle cx="'+x+'" cy="'+y+'" r="'+r*.65+'" fill="#2f6a39"/><circle cx="'+x+'" cy="'+y+'" r="'+r*.3+'" fill="#3d8248"/>';
       return sh+'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="#2f7d3a"/><circle cx="'+(x-r*.25)+'" cy="'+(y-r*.25)+'" r="'+r*.6+'" fill="#43a04c"/><circle cx="'+(x-r*.35)+'" cy="'+(y-r*.35)+'" r="'+r*.22+'" fill="#6cc46a"/>'}).join('');
     (dec.stands||[]).forEach((q,n)=>{const L=q.len,h=q.dep/2;
@@ -990,6 +1008,11 @@ function scene(c,th,car,pf,grid){
       if(t.t==='villa')o+='<rect x="'+(-r*.9)+'" y="'+(-r*.7)+'" width="'+1.8*r+'" height="'+1.4*r+'"/><path d="M'+(-r*.9)+' 0H'+r*.9+'"/>';
       else if(t.t==='building')o+='<rect x="'+(-r)+'" y="'+(-r*.7)+'" width="'+2*r+'" height="'+1.4*r+'"/><path d="M'+(-r)+' 0H'+r+'"/>';
       else if(t.t==='hay')o+='<rect x="-.5" y="-.28" width="1" height=".56" rx=".12"/>';
+      else if(t.t==='chalet'||t.t==='farm')o+='<rect x="'+(-r)+'" y="'+(-r*.7)+'" width="'+2*r+'" height="'+1.4*r+'"/><path d="M'+(-r)+' 0H'+r+'"/>';
+      else if(t.t==='vine'||t.t==='field')o+='<rect x="'+(-r*1.05)+'" y="'+(-r*.7)+'" width="'+2.1*r+'" height="'+1.4*r+'"/>'+Array.from({length:Math.max(1,Math.floor(r*1.4/.6))},(_,k)=>'<path d="M'+(-r*.85)+' '+(-r*.7+.4+k*.6)+'H'+r*.85+'"/>').join('');
+      else if(t.t==='parasol')o+='<circle r="'+r+'"/><path d="M'+(-r)+' 0H'+r+'M0 '+(-r)+'V'+r+'"/>';
+      else if(t.t==='eiffel')o+='<path transform="scale('+r+')" d="M-1.1 1.2L-.28-1.5L0-2.3L.28-1.5L1.1 1.2H.62Q0 .1-.62 1.2ZM-.72 0H.72M-.42-.85H.42"/>';
+      else if(t.t==='stone')o+='<ellipse rx="'+r+'" ry="'+r*.7+'"/>';
       else if(t.t==='rock')o+='<ellipse rx="'+r+'" ry="'+r*.7+'"/>';
       else if(t.t==='pyramid')o+='<rect x="'+(-r)+'" y="'+(-r)+'" width="'+2*r+'" height="'+2*r+'"/><path d="M'+(-r)+' '+(-r)+'L'+r+' '+r+'M'+r+' '+(-r)+'L'+(-r)+' '+r+'"/>';
       else if(t.t==='sphinx')o+='<rect x="-1.7" y="-.6" width="2.8" height="1.2" rx=".5"/><rect x=".45" y="-.42" width=".75" height=".84"/>';
@@ -1008,8 +1031,9 @@ function scene(c,th,car,pf,grid){
       :'<circle cx="'+h.x+'" cy="'+h.y+'" r="'+h.r+'" fill="url(#'+pf+'pdots)" stroke="var(--soft)" stroke-width=".05" stroke-dasharray=".2 .15"/><text x="'+h.x+'" y="'+(h.y+.3)+'" text-anchor="middle" font-size=".8" fill="var(--ink)" font-family="Patrick Hand,cursive">sable</text>';
   }
   let rav='',tun='',water='',names='';
-  for(const[pl,nm] of[[c.sea,'mer'],[c.harbor,'port']]){if(!pl)continue;const pp=pl.map(p=>p.join(',')).join(' ');
+  for(const[pl,nm] of[[c.sea,'mer'],[c.harbor,'port'],...(c.seas||[]).map(p=>[p,'mer'])]){if(!pl)continue;const pp=pl.map(p=>p.join(',')).join(' ');
     water+=car?'<polygon points="'+pp+'" fill="#2a78b5" stroke="#e6dfcf" stroke-width=".35" stroke-linejoin="round"/><polygon points="'+pp+'" fill="url(#'+pf+'wave)"/>':'<polygon points="'+pp+'" fill="url(#'+pf+'pwave)" stroke="var(--ink)" stroke-width=".07"/>'}
+  for(const pl of c.isles||[]){const pp=pl.map(p=>p.join(',')).join(' ');water+=car?'<polygon points="'+pp+'" fill="'+T.ground+'" stroke="#e6dfcf" stroke-width=".35" stroke-linejoin="round"/><polygon points="'+pp+'" fill="#fff" opacity=".12"/>':'<polygon points="'+pp+'" fill="var(--paper)" stroke="var(--ink)" stroke-width=".07"/>'}
   for(const b of dec.boats)water+=car?(b.kind==='yacht'?'<g transform="translate('+b.x+' '+b.y+') rotate('+b.rot+')"><path d="M-.85-.3H.4Q.95 0 .4.3H-.85Z" fill="#000" opacity=".25" transform="translate(.12 .14)"/><path d="M-.85-.3H.4Q.95 0 .4.3H-.85Z" fill="#fff"/><rect x="-.55" y="-.17" width=".7" height=".34" rx=".08" fill="#c9d4e0"/></g>'
       :'<g transform="translate('+b.x+' '+b.y+') rotate('+b.rot+')"><path d="M-.5 0Q0-.25.5 0Q0 .25-.5 0Z" fill="#fff"/><path d="M-.1 0L.15-.9L.35 0Z" fill="#f7f3e8"/></g>')
     :'<path d="M'+(b.x-.6)+' '+b.y+'Q'+b.x+' '+(b.y+.35)+' '+(b.x+.6)+' '+b.y+'" fill="none" stroke="var(--soft)" stroke-width=".07"/>';
@@ -1023,6 +1047,7 @@ function scene(c,th,car,pf,grid){
       :'<g transform="translate('+p0[0]+' '+p0[1]+') rotate('+an+')"><rect y="'+(-ww)+'" width="'+L2+'" height="'+2*ww+'" rx="1" fill="url(#'+pf+'xhatch)" stroke="var(--ink)" stroke-width=".07"/></g><text x="'+((p0[0]+p1[0])/2)+'" y="'+((p0[1]+p1[1])/2+.3)+'" text-anchor="middle" font-size=".9" fill="var(--ink)" font-family="Patrick Hand,cursive" style="paint-order:stroke" stroke="var(--paper)" stroke-width=".25">tunnel</text>';}
   const ground=car?
     '<rect width="'+W+'" height="'+H+'" fill="'+T.ground+'"/>'+Array.from({length:Math.ceil(W/2)},(_,k)=>k%2?'<rect x="'+k*2+'" width="2" height="'+H+'" fill="'+T.stripe+'"/>':'').join('')+
+    (c.land?'<polygon points="'+c.pts.map(p=>p[0]+','+p[1]).join(' ')+'" fill="#a8d98a" opacity=".45"/>':'')+
     '<g fill="url(#'+pf+'curb)">'+trackShapes(c,.32)+'</g><g fill="'+T.road+'">'+trackShapes(c,0)+'</g><path d="'+d+'" fill="none" stroke="'+T.line+'" stroke-width=".1" stroke-dasharray=".8 .8" opacity=".5"/>'
    :'<rect width="'+W+'" height="'+H+'" fill="url(#'+pf+'hatch)"/>'+
     '<g fill="var(--ink)">'+trackShapes(c,.08)+'</g><g fill="var(--paper)">'+trackShapes(c,0)+'</g>';
@@ -1171,7 +1196,7 @@ function placeHome(c,dt){
 }
 
 // ---------- préparation ----------
-const LEVEL={etoile:'Moyen',meandres:'Moyen',vague:'Difficile',boucle:'Facile',epingles:'Moyen',col:'Difficile',gorges:'Expert',monza:'Rapide',dijon:'Moyen',spa:'Difficile',monaco:'Expert'};
+const LEVEL={france:'Moyen',etoile:'Moyen',meandres:'Moyen',vague:'Difficile',boucle:'Facile',epingles:'Moyen',col:'Difficile',gorges:'Expert',monza:'Rapide',dijon:'Moyen',spa:'Difficile',monaco:'Expert'};
 let lastSetup={};try{lastSetup=JSON.parse(store.get('cac-last')||'{}')||{}}catch(e){}
 setupSel.style=lastSetup.style==='solo'?'solo':'simul';setupSel.gpSet='maison';
 setupSel.drivers=[0,1].map(i=>{const n=(lastSetup.names||[])[i]||'',p=getProfile(n);return Object.assign({name:n,col:i?'bleu':'rouge',car:'formule',deco:'none'},p?ownedLook(p,p.look):{})});
@@ -1183,7 +1208,7 @@ function renderSetup(){
   $('gpSets').innerHTML=Object.entries(GP_SETS).map(([k,v])=>'<button class="chip" data-g="'+k+'" aria-pressed="'+(setupSel.gpSet===k)+'">'+v.name+'</button>').join('');
   $('cardsH').textContent=gp?'Les '+ids.length+' étapes':'Circuit';
   let html='',cat='';
-  ids.forEach((id,n)=>{const c=CIRCUITS[id],th=setupSel.theme||c.theme,sc=scene(c,th,true,'k'+id,false);
+  ids.forEach((id,n)=>{const c=CIRCUITS[id],th=c.theme,sc=scene(c,th,true,'k'+id,false);
     if(!gp&&c.cat!==cat){cat=c.cat;html+='<p class="grp">'+(cat==='f1'?'Circuits de F1':cat==='perso'?'Dessinés par Mathieu':'Nos circuits')+'</p>'}
     const info=[c.info||'',c.haz.length?c.haz.length+' piège'+(c.haz.length>1?'s':''):'sans piège',c.tunnels?'tunnel'+(c.tunnels.length>1?'s':''):'',c.ravine?'ravin':'',THEMES[th].name].filter(Boolean).join(' · ');
     html+='<button class="card" data-c="'+id+'" aria-pressed="'+(gp||setupSel.circuit===id)+'"'+(gp?' tabindex="-1"':'')+'><svg viewBox="0 0 '+c.W+' '+c.H+'" preserveAspectRatio="xMidYMid slice"><defs>'+sc.defs+'</defs>'+sc.base+sc.tun+'</svg>'+(gp?'<i>'+(n+1)+'</i>':'')+'<span class="lvl">'+LEVEL[id]+'</span><div><b>'+c.name+'</b><span>'+info+'</span></div></button>'});
@@ -1466,12 +1491,16 @@ function render(){
   if(showP){if(wasHidden)sfx('win');
     {const w0=winnerOf(st),T=st.tally||{},n=w0>=0?T[tallyKey(st.players[w0].name)]||0:0,a=T[tallyKey(st.players[0].name)]||0,b=T[tallyKey(st.players[1].name)]||0;
      $('pCupN').textContent=n?String(n):'';$('pStar').style.display=n?'none':'';
-     $('pScore').hidden=!(a||b);$('pScore').innerHTML='<span style="color:var(--p0)">'+esc(st.players[0].name)+'</span><b>'+a+' – '+b+'</b><span style="color:var(--p1)">'+esc(st.players[1].name)+'</span>';
+     const G=lastGains.id===st.id?lastGains.per||{}:{},bd=i=>G[i]?'<i class="bonus" title="Crédits gagnés">+'+G[i].cr+COIN+'</i>':'';
+     $('pScore').hidden=!(a||b||G[0]||G[1]);
+     $('pScore').innerHTML='<span class="who"><span style="color:var(--p0)">'+esc(st.players[0].name)+'</span>'+bd(0)+'</span>'+(a||b?'<b>'+a+' – '+b+'</b>':'<b>·</b>')+'<span class="who"><span style="color:var(--p1)">'+esc(st.players[1].name)+'</span>'+bd(1)+'</span>';
+     
      $('pScore').title='Victoires depuis le début sur cette course en ligne';}
     const w=winnerOf(st);
     $('pTitle').textContent=w<0?'Égalité !':'Victoire de '+st.players[w].name;$('pTitle').style.color=w<0?'var(--acc)':'var(--p'+w+')';
     $('pText').textContent=st.result;
-    $('pGain').hidden=lastGains.id!==st.id;$('pGain').textContent=lastGains.txt;
+    {const G=lastGains.id===st.id?lastGains.per||{}:{},why=[0,1].filter(i=>G[i]&&G[i].why.length).map(i=>G[i].why.join(', ')+' pour '+st.players[i].name);
+     $('pGain').hidden=!why.length;$('pGain').textContent=why.length?'Bonus : '+why.join(' · '):''}
     $('pTable').innerHTML=!st.gp&&solo?st.players.map((q,i)=>[q.name,movesOf(q),i]).sort((x,y)=>x[2]===w?-1:y[2]===w?1:x[1]-y[1]).map((r,n)=>'<div><span style="color:var(--p'+r[2]+')">'+(n+1)+'. '+esc(r[0])+'</span><span>'+r[1]+' coups</span></div>').join(''):st.gp?st.players.map((q,i)=>[q.name,(st.gp.pts||[0,0])[i],i]).sort((x,y)=>y[1]-x[1]).map((r,n)=>'<div style="color:var(--p'+r[2]+')"><span>'+(n+1)+'. '+esc(r[0])+'</span><span>'+r[1]+' pt'+(r[1]>1?'s':'')+'</span></div>').join(''):'';
     const canNext=st.gp&&st.gp.idx<st.gp.stages.length-1&&(mode==='local'||(online.loaded&&!online.readOnly&&seat!==null&&seat>=0));
     $('nextStage').hidden=!canNext;if(canNext)$('nextStage').textContent='Étape suivante : '+CIRCUITS[st.gp.stages[st.gp.idx+1]].name;
