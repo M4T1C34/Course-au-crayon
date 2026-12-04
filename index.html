@@ -18,6 +18,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="qrcode.js"></script>
 <script src="db-adapter.js"></script>
+<script src="account.js"></script>
 </head>
 <body>
 <title>Course au crayon</title>
@@ -252,6 +253,8 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--acc)}
 @keyframes bon{from{transform:scale(.2);opacity:0}}
 .coin{width:16px;height:16px;display:block}
 .gain{font-size:13px;font-weight:700;color:var(--tx2)}
+.acct{background:var(--pan2);border:1px solid var(--ln);border-radius:14px;padding:12px 14px;margin:0 0 14px;max-width:560px}.acct p{margin:0 0 10px;font-size:14px;line-height:1.45}.acct .btn{width:100%}.acct .hint{margin:8px 0 0}
+.chip small{font-size:11px;opacity:.75;font-weight:700}
 .trophy{animation:cup .6s cubic-bezier(.3,1.6,.5,1)}@keyframes cup{from{transform:scale(.3) rotate(-12deg);opacity:0}}
 #anaSkip{flex:1.4;background:var(--p0);color:#fff;border-color:transparent}
 @media(max-width:600px){.cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.card b{font-size:17px}.card span{font-size:12px}.card div{padding:8px 10px 10px}.card .lvl{font-size:11px;top:6px;right:6px;padding:3px 7px}.card i{top:6px;left:6px}}
@@ -302,6 +305,7 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--acc)}
 <section id="pilots" hidden>
   <header class="top pad-x"><button class="back" id="plBack">‹ Menu</button><h2>Pilotes</h2></header>
   <div class="setupIn pad-x">
+    <div id="plAcct"></div>
     <div class="chips" id="plList"></div>
     <div id="plBody" class="sec"></div>
   </div>
@@ -746,11 +750,48 @@ function tryEngine(kind){
 }
 
 // ---------- pilotes (enregistrés sur cet appareil) ----------
+// compte en ligne (site : connexion Google via window.ACCOUNT ; absent dans l'artifact)
+const ACC=window.ACCOUNT||null;let accUser=null,accMsg='',accSaveT=0;const remote={};
 const profKey=n=>String(n||'').trim().toLowerCase();
+function myProfile(){return accUser?Object.values(allProfiles()).find(p=>p.uid===accUser.uid)||null:null}
+const ACC_DENIED='Connecté, mais la sauvegarde en ligne est refusée pour le moment : il faut mettre à jour les règles Firebase.';
+function accPush(p,now){if(!ACC||!accUser||!p||p.uid!==accUser.uid)return;clearTimeout(accSaveT);
+  accSaveT=setTimeout(()=>ACC.save(p).then(()=>{if(accMsg===ACC_DENIED){accMsg='';if(screen==='pilots')renderPilots()}},()=>{accMsg=ACC_DENIED;if(screen==='pilots')renderPilots()}),now?0:800)}
+function accErr(e){const c=e&&e.code||'';return c==='auth/popup-closed-by-user'||c==='auth/cancelled-popup-request'?'':
+  c==='auth/operation-not-allowed'?'La connexion Google n\'est pas encore activée dans Firebase.':
+  c==='auth/unauthorized-domain'?'Ce site n\'est pas encore autorisé dans Firebase (domaines autorisés).':
+  c==='auth/network-request-failed'?'Pas de connexion internet.':'La connexion a échoué'+(c?' ('+c+')':'')+'.'}
+const unionOwned=(a,b)=>{const o={};for(const k of['col','car','deco'])o[k]=[...new Set([].concat(a&&a[k]||[],b&&b[k]||[]))];return o};
+// à la connexion : on retrouve le pilote du compte, ou on y rattache celui de cet appareil
+async function accLink(user){
+  accUser=user;accMsg='';
+  if(!user){if(screen==='pilots')renderPilots();return}
+  let cloud=null,ok=true;try{cloud=await ACC.load()}catch(e){ok=false;accMsg=ACC_DENIED}
+  if(!accUser||accUser.uid!==user.uid)return;
+  const all=allProfiles(),vals=Object.values(all);
+  let loc=vals.find(p=>p.uid===user.uid)||(cloud&&all[profKey(cloud.name)])||getProfile(store.get('cac-me'))||(vals.length===1?vals[0]:null);
+  let mine=cloud&&loc?Object.assign({},(cloud.stats&&cloud.stats.races||0)>=(loc.stats&&loc.stats.races||0)?cloud:loc):cloud||loc;
+  if(cloud&&loc){mine.credits=Math.max(cloud.credits||0,loc.credits||0);mine.owned=unionOwned(cloud.owned,loc.owned)}
+  if(!mine){const n=String(user.name||'').trim().split(/\s+/)[0].slice(0,16)||'Pilote';mine=ensureProfile(n)||ensureProfile(n+' 1');if(!mine)return}
+  const o=allProfiles();for(const p of Object.values(o))if(p.uid===user.uid)delete p.uid;
+  if(loc&&profKey(loc.name)!==profKey(mine.name)&&o[profKey(loc.name)])delete o[profKey(loc.name)].uid;
+  mine.uid=user.uid;o[profKey(mine.name)]=mine;saveProfiles(o);
+  if(!store.get('cac-me'))store.set('cac-me',mine.name);
+  if(ok)accPush(mine,true);
+  plSel=profKey(mine.name);accSeat(online.state);
+  if(screen==='pilots')renderPilots();else render();
+}
+// dans une course en ligne : on note le compte de chaque pilote, pour voir ses stats
+function accSeat(s){
+  if(!ACC||!accUser||!s||!docRef||online.readOnly||seat===null||seat<0||!s.players[seat])return;
+  const m=myProfile();if(!m||profKey(s.players[seat].name)!==profKey(m.name)||(s.uids||{})[seat]===accUser.uid)return;
+  const k=s.id+':'+seat+':'+accUser.uid;if(accSeat.k===k)return;accSeat.k=k;
+  docRef.update({uids:{[seat]:accUser.uid}}).catch(()=>{});
+}
 function allProfiles(){try{return JSON.parse(store.get('cac-profiles')||'{}')||{}}catch(e){return{}}}
 function saveProfiles(o){store.set('cac-profiles',JSON.stringify(o))}
 function getProfile(name){const k=profKey(name);return k?allProfiles()[k]||null:null}
-function saveProfile(p){const o=allProfiles();o[profKey(p.name)]=p;saveProfiles(o)}
+function saveProfile(p){const o=allProfiles();o[profKey(p.name)]=p;saveProfiles(o);accPush(p)}
 function emptyStats(){return{races:0,wins:0,losses:0,draws:0,moves:0,finished:0,finMoves:0,crashes:0,clean:0,top:0,dist:0,oil:0,sand:0,streak:0,best:0,gpPlayed:0,gpWon:0,earned:0,solo:0,simul:0,circuits:{},vs:{},hist:[]}}
 function ensureProfile(name,look){
   const k=profKey(name);if(!k||DEFAULT_NAMES.map(profKey).includes(k))return null;
@@ -1279,15 +1320,25 @@ const fr1=n=>String(Math.round(n*10)/10).replace('.',',');
 function prevCar(l,ini){return'<svg viewBox="-1.1 -.7 2.2 1.4" style="--p0:'+COLORS[l.col].v+'" aria-hidden="true">'+carSVG(0,Object.assign({},l,{ini}),false)+'</svg>'}
 function renderPilots(){
   const all=allProfiles(),list=Object.values(all).sort((a,b)=>(b.stats.races||0)-(a.stats.races||0)||a.name.localeCompare(b.name));
-  if(plSel!=='__new'&&(!plSel||!all[plSel]))plSel=list[0]?profKey(list[0].name):'__new';
-  $('plList').innerHTML=list.map(p=>'<button class="chip" data-p="'+esc(profKey(p.name))+'" aria-pressed="'+(profKey(p.name)===plSel)+'"><i style="background:'+COLORS[p.look.col].v+'"></i>'+esc(p.name)+'</button>').join('')+'<button class="chip" data-p="__new" aria-pressed="'+(plSel==='__new')+'">+ Nouveau pilote</button>';
+  const os=mode==='online'&&online.state,ru=ACC&&os&&os.uids?[0,1].map(i=>os.uids[i]).filter(u=>u&&!(accUser&&u===accUser.uid)):[];
+  for(const u of ru)if(remote[u]===undefined){remote[u]=null;ACC.get(u).then(p=>{remote[u]=p||false;if(screen==='pilots')renderPilots()},()=>{remote[u]=false})}
+  const rl=ru.filter(u=>remote[u]);
+  if(String(plSel).startsWith('@')&&!remote[plSel.slice(1)])plSel=null;
+  if(plSel!=='__new'&&!String(plSel).startsWith('@')&&(!plSel||!all[plSel]))plSel=list[0]?profKey(list[0].name):'__new';
+  $('plAcct').innerHTML=acctHTML();
+  $('plList').innerHTML=list.map(p=>'<button class="chip" data-p="'+esc(profKey(p.name))+'" aria-pressed="'+(profKey(p.name)===plSel)+'"><i style="background:'+COLORS[p.look.col].v+'"></i>'+esc(p.name)+(accUser&&p.uid===accUser.uid?' <small>☁</small>':'')+'</button>').join('')+
+    rl.map(u=>{const p=remote[u];return'<button class="chip" data-p="@'+esc(u)+'" aria-pressed="'+(plSel==='@'+u)+'"><i style="background:'+(COLORS[p.look&&p.look.col]||COLORS.bleu).v+'"></i>'+esc(p.name)+' <small>en ligne</small></button>'}).join('')+
+    '<button class="chip" data-p="__new" aria-pressed="'+(plSel==='__new')+'">+ Nouveau pilote</button>';
+  if(String(plSel).startsWith('@')){const p=remote[plSel.slice(1)],ini=String(p.name).slice(0,1).toUpperCase();
+    $('plBody').innerHTML='<div class="plHead">'+prevCar(Object.assign({col:'bleu',car:'formule',deco:'none'},p.look),ini)+'<div><h3>'+esc(p.name)+'</h3><span class="cred">'+(p.credits||0)+' crédits</span></div></div><p class="hint">Les statistiques de '+esc(p.name)+', lues sur son compte en ligne.</p>'+statsHTML(Object.assign({stats:emptyStats()},p));return}
   if(plSel==='__new'){$('plBody').innerHTML=(list.length?'':'<p class="hint">Aucun pilote pour l\'instant. Chaque prénom qui fait une course devient un pilote, avec ses statistiques et ses crédits.</p>')+
     '<h3>Nouveau pilote</h3><form id="plForm" class="say" style="max-width:420px"><input id="plName" maxlength="16" placeholder="Prénom" autocomplete="off"><button class="btn yel">Créer</button></form><p class="hint">Il reçoit 50 crédits pour commencer. Les pilotes sont enregistrés sur cet appareil.</p>';return}
   const p=all[plSel],ini=p.name.slice(0,1).toUpperCase();
   let h='<div class="plHead">'+prevCar(p.look,ini)+'<div><h3>'+esc(p.name)+'</h3><span class="cred">'+p.credits+' crédits</span></div></div>'+
     '<div class="tabs"><button data-tab="stats" aria-pressed="'+(plTab==='stats')+'">Statistiques</button><button data-tab="races" aria-pressed="'+(plTab==='races')+'">Courses</button><button data-tab="garage" aria-pressed="'+(plTab==='garage')+'">Garage</button></div>';
   h+=plTab==='garage'?garageHTML(p,ini):plTab==='races'?racesHTML(p):statsHTML(p);
-  h+='<div class="sidefoot"><button class="link" id="plDel">'+(plDel?'Sûr ? Toucher encore pour supprimer '+esc(p.name):'Supprimer ce pilote')+'</button></div><p class="hint">Les pilotes sont enregistrés sur cet appareil. Avec les comptes en ligne, ils te suivront partout.</p>';
+  if(ACC&&accUser&&p.uid!==accUser.uid)h+='<div class="sidefoot"><button class="link" id="plMine">C\'est mon pilote : le sauvegarder sur mon compte</button></div>';
+  h+='<div class="sidefoot"><button class="link" id="plDel">'+(plDel?'Sûr ? Toucher encore pour supprimer '+esc(p.name):'Supprimer ce pilote')+'</button></div><p class="hint">'+(ACC&&accUser&&p.uid===accUser.uid?esc(p.name)+' est sauvegardé sur ton compte : il te suit sur tous tes appareils.':'Les pilotes sont enregistrés sur cet appareil.'+(ACC?' Connecte-toi avec Google pour garder le tien partout.':''))+'</p>';
   $('plBody').innerHTML=h;
 }
 function racesHTML(p){
@@ -1335,9 +1386,21 @@ function garageHTML(p,ini){
   return(plMsg?'<p class="msg">'+esc(plMsg)+'</p>':'<p class="hint">Gagne des crédits en course : 30 pour une victoire, 20 pour un nul, 10 pour une défaite, et des bonus pour une course sans sortie, un record ou un championnat.</p>')+
     grp('Couleurs','col',COLORS)+grp('Voitures','car',CARS)+grp('Décorations','deco',DECOS);
 }
+function acctHTML(){
+  if(!ACC)return'';
+  const m=myProfile(),msg=accMsg?'<p class="hint">'+esc(accMsg)+'</p>':'';
+  if(!accUser)return'<div class="acct"><p><b>Garde ton pilote partout.</b> Connecte-toi avec Google : tes statistiques, tes crédits et ton garage sont sauvegardés en ligne, même si tu changes de téléphone ou effaces les données du navigateur. L\'autre pilote pourra aussi voir tes stats.</p><button class="btn yel" id="accIn">Se connecter avec Google</button>'+msg+'</div>';
+  return'<div class="acct"><p>Connecté avec Google'+(accUser.email?' ('+esc(accUser.email)+')':'')+(m?'. Ton pilote : <b>'+esc(m.name)+'</b>, sauvegardé en ligne.':'.')+'</p><button class="link" id="accOut">Se déconnecter</button>'+msg+'</div>';
+}
+$('plAcct').addEventListener('click',e=>{
+  if(e.target.closest('#accIn')){accMsg='';ACC.signIn().catch(er=>{accMsg=accErr(er);renderPilots()});return}
+  if(e.target.closest('#accOut')){ACC.signOut().catch(()=>{});return}
+});
+if(ACC)setTimeout(()=>ACC.onChange(u=>accLink(u)),0);
 $('plList').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;plSel=b.dataset.p;plAsk='';plMsg='';plDel=false;renderPilots()});
 $('plBody').addEventListener('click',e=>{
   const t=e.target.closest('[data-tab]');if(t){plTab=t.dataset.tab;plAsk='';plMsg='';renderPilots();return}
+  if(e.target.closest('#plMine')&&accUser){const o=allProfiles();for(const q of Object.values(o))if(q.uid===accUser.uid)delete q.uid;const p=o[plSel];if(p){p.uid=accUser.uid;saveProfiles(o);store.set('cac-me',p.name);accPush(p,true);accSeat(online.state)}renderPilots();return}
   const rc=e.target.closest('[data-race]');if(rc){openArchive(rc.dataset.race);return}
   if(e.target.closest('#plDel')){if(plDel){const o=allProfiles();delete o[plSel];saveProfiles(o);plSel=null;plDel=false}else plDel=true;renderPilots();return}
   const it=e.target.closest('.item');if(!it)return;
@@ -1733,6 +1796,7 @@ async function connect(){
     // la place de cet appareil suit le prénom de son pilote (nouvelle course, étape de Grand Prix, invité)
     const me=store.get('cac-me')||'';
     if(s&&me&&seat!==-1){const k=s.players.findIndex(p=>profKey(p.name)===profKey(me)),ns=k>=0?k:null;if(ns!==seat){seat=ns;sel=null;store.set('cac-seat',ns===null?'':String(ns))}}
+    accSeat(s);
     if(s&&s.style==='solo'&&!s.over&&!online.readOnly&&seat!==null&&seat>=0&&s.players.every(p=>p.done)){
       const k='solo:'+s.id;if(resolvedKey!==k){resolvedKey=k;const r=clone(s),notes=[];finishRace(r,notes);r.msg=notes.join(' ');writeAll(r);return}
     }

@@ -18,9 +18,10 @@
     ready=new Promise(res=>{
       if(!cfg||!window.firebase){res(null);return}
       try{
-        firebase.initializeApp(cfg);
-        const fs=firebase.firestore();
-        firebase.auth().signInAnonymously().then(()=>res(api(fs))).catch(()=>res(null));
+        if(!firebase.apps.length)firebase.initializeApp(cfg);
+        const fs=firebase.firestore(),au=firebase.auth();
+        // on garde la session déjà ouverte (compte Google), sinon connexion anonyme
+        const un=au.onAuthStateChanged(u=>{un();if(u)res(api(fs));else au.signInAnonymously().then(()=>res(api(fs))).catch(()=>res(null))});
       }catch(e){res(null)}
     });
     return ready;
