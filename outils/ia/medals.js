@@ -1,7 +1,7 @@
 // Calcule les médailles de chaque circuit : honneur (meilleur parcours) puis or/argent/bronze (pilotes à vitesse limitée)
 // usage : node medals.js [id...]  → écrit medals.json
 const {run,G}=require('./solve.js');const fs=require('fs');
-const ids=process.argv.slice(2).length?process.argv.slice(2):Object.keys(G.CIRCUITS);
+const A=process.argv.slice(2).filter((a,i,L)=>a!=='--html'&&L[i-1]!=='--html'),ids=A.length?A:Object.keys(G.CIRCUITS);
 const out=fs.existsSync(__dirname+'/medals.json')?JSON.parse(fs.readFileSync(__dirname+'/medals.json')):{};
 const CAPS=[];for(let n=3;n<=50;n++)CAPS.push(Math.sqrt(n));
 const T={o:1.12,a:1.3,b:1.55};
