@@ -187,7 +187,9 @@ input{font:16px Nunito,sans-serif;padding:8px 10px;border:1px solid var(--ln);bo
 .sw .mdl{width:auto;border-radius:999px;padding:0 10px;background:var(--pan2);font-size:13px;font-weight:700;border-color:var(--ln);box-shadow:none}
 .sw .mdl[aria-pressed=true]{border-color:var(--acc);outline:0}
 .dinfo{grid-column:1/-1;margin:0;font-size:13px;color:var(--tx2)}
-.known{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px}.known:empty{display:none}
+.known{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px}.known:empty,.known.fold{display:none}
+.goBar{position:sticky;bottom:0;padding:12px 0 calc(12px + env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--bg) 30%);z-index:5}
+.dpick{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}.dpick b{font-size:19px;color:var(--tx)}
 .known button{border:1px solid var(--ln);background:var(--pan2);color:var(--tx);border-radius:999px;padding:6px 12px;font:700 13px Nunito,sans-serif;cursor:pointer}
 .known button[aria-pressed=true]{border-color:var(--acc);background:var(--acc);color:#1a1500}
 .drv.wait{grid-template-columns:auto minmax(0,1fr);border-style:dashed}.drv.wait>span{font-size:26px;width:44px;text-align:center}.drv.wait b{display:block;font-size:15px}
@@ -286,19 +288,19 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--acc)}
 <section id="setup" hidden>
   <header class="top pad-x"><button class="back" id="sBack">‹ Menu</button><h2 id="sTitle">Nouvelle course</h2></header>
   <div class="setupIn pad-x">
+    <div><h3>Pilotes</h3>
+      <div class="drivers">
+        <div class="drv"><svg viewBox="-1.1 -.7 2.2 1.4" id="dPrev0"></svg><label><span id="dLab0">Pilote 1</span><input id="fN0" maxlength="16" placeholder="Prénom" autocomplete="off"><span class="dpick" id="dPick0" hidden></span></label><div class="known" id="dK0"></div><div class="sw" id="dSw0"></div><p class="dinfo" id="dInfo0"></p></div>
+        <div class="drv" id="drv1"><svg viewBox="-1.1 -.7 2.2 1.4" id="dPrev1"></svg><label>Pilote 2<input id="fN1" maxlength="16" placeholder="Prénom" autocomplete="off"><span class="dpick" id="dPick1" hidden></span></label><div class="known" id="dK1"></div><div class="sw" id="dSw1"></div><p class="dinfo" id="dInfo1"></p></div>
+        <div class="drv wait" id="drvWait" hidden><span aria-hidden="true">📨</span><div><b>L'autre pilote</b><p class="dinfo">Il écrira son prénom et choisira sa voiture en ouvrant le lien que tu lui envoies.</p></div></div>
+      </div>
+    </div>
     <div class="tabs"><button id="tSimple" aria-pressed="true">Course simple</button><button id="tGp" aria-pressed="false">Grand Prix</button></div>
     <div id="gpSetBox" hidden><h3>Championnat</h3><div class="chips" id="gpSets"></div></div>
     <div><h3 id="cardsH">Circuit</h3><div class="cards" id="cards"></div></div>
     <div><h3>Déroulement</h3><div class="modes" id="styles"></div></div>
     <div hidden><h3>Décor</h3><div class="chips" id="themes"></div></div>
-    <div><h3>Pilotes</h3>
-      <div class="drivers">
-        <div class="drv"><svg viewBox="-1.1 -.7 2.2 1.4" id="dPrev0"></svg><label><span id="dLab0">Pilote 1</span><input id="fN0" maxlength="16" placeholder="Prénom" autocomplete="off"></label><div class="known" id="dK0"></div><div class="sw" id="dSw0"></div><p class="dinfo" id="dInfo0"></p></div>
-        <div class="drv" id="drv1"><svg viewBox="-1.1 -.7 2.2 1.4" id="dPrev1"></svg><label>Pilote 2<input id="fN1" maxlength="16" placeholder="Prénom" autocomplete="off"></label><div class="known" id="dK1"></div><div class="sw" id="dSw1"></div><p class="dinfo" id="dInfo1"></p></div>
-        <div class="drv wait" id="drvWait" hidden><span aria-hidden="true">📨</span><div><b>L'autre pilote</b><p class="dinfo">Il écrira son prénom et choisira sa voiture en ouvrant le lien que tu lui envoies.</p></div></div>
-      </div>
-    </div>
-    <div><button class="cta" id="fGo">Départ !</button><p class="hint" id="sNote"></p></div>
+    <div class="goBar"><button class="cta" id="fGo">Départ !</button><p class="hint" id="sNote"></p></div>
   </div>
 </section>
 
@@ -976,6 +978,9 @@ function crPt(pts,k,f){
   const h=i=>.5*((2*b[i])+(-A[i]+c2[i])*f+(2*A[i]-5*b[i]+4*c2[i]-D[i])*f2+(-A[i]+3*b[i]-3*c2[i]+D[i])*f3);
   return[h(0),h(1)];
 }
+// course commencée avant que le circuit soit redessiné : le premier point ne tombe plus sur la ligne de départ
+function staleTrack(st){const c=CIRCUITS[st.circuit],p0=pathPts(st.players[0])[0],[a,b]=c.starts;if(!p0)return false;
+  return Math.min(Math.hypot(p0[0]-a[0],p0[1]-a[1]),Math.hypot(p0[0]-b[0],p0[1]-b[1]),Math.hypot(p0[0]-(a[0]+b[0])/2,p0[1]-(a[1]+b[1])/2))>1.6}
 function carAt(c,pts,t){
   const n=pts.length-1;t=Math.max(0,Math.min(n,t));
   const k=Math.min(Math.floor(t),Math.max(0,n-1)),f=n?t-k:0;
@@ -1119,7 +1124,7 @@ function scene(c,th,car,pf,grid){
 const svg=$('board');
 function drawBoard(st,cands,ch){
   // pendant le replay et l'analyse : la feuille quadrillée, les voitures au crayon, les traits qui se dessinent
-  const rp=replaying&&ana.t!==null,c=CIRCUITS[st.circuit],W=c.W,H=c.H,car=view==='car'&&!rp,th=themeOf(st);
+  const rpOn=replaying&&ana.t!==null,rp=rpOn&&!rpCar,c=CIRCUITS[st.circuit],W=c.W,H=c.H,car=rpOn?rpCar:view==='car',th=themeOf(st);
   // chacun son parcours : on ne voit que son propre tracé jusqu'à l'arrivée
   const hid=i=>st.style==='solo'&&!st.over&&(mode==='local'?i!==ch:i!==seat);
   let vb=[0,0,W,H];
@@ -1132,7 +1137,7 @@ function drawBoard(st,cands,ch){
   const sc=scene(c,th,car,'b',true);
   let traces='';
   const gi=st.ghost&&mode==='online'&&(seat===0||seat===1)?1-seat:st.ghost?1:-1,order=gi===0?[0,1]:gi===1?[1,0]:[0,1];
-  if(rp)traces=order.map(i=>'<g id="rtr'+i+'"></g>').join('');
+  if(rpOn)traces=order.map(i=>'<g id="rtr'+i+'"></g>').join('');
   else order.forEach(i=>{const p=st.players[i];
     if(hid(i))return;
     const t0=traces.length;
@@ -1281,9 +1286,16 @@ function renderSetup(){
   $('sNote').textContent=setupMode==='online'?(online.readOnly?'Tu peux regarder, mais pas lancer de course : le jeu en ligne refuse l\'écriture.':busy?'Une course en ligne est en cours : la lancer à nouveau l\'effacera pour les deux pilotes.':'Mode fantôme : les deux voitures partent du même point et se traversent sans se gêner, chacun sur son téléphone.'):(setupSel.style==='solo'?'Le premier pilote joue tout son parcours, puis passe l\'écran au second.':'Vous jouerez chacun votre tour sur cet écran, sans regarder le coup de l\'autre.');
 }
 // Les pilotes : prénom, couleur et voiture (parmi celles achetées au garage)
+const drvEdit=[false,false];
 function renderDrivers(){
   const profs=allProfiles(),D=setupSel.drivers;
   const on=setupMode==='online';
+  // ton pilote est proposé d'office
+  if(!D[0].name.trim()){const m=myProfile()||getProfile(store.get('cac-me'))||Object.values(profs).sort((a,b)=>(b.stats.races||0)-(a.stats.races||0))[0];
+    if(m&&profKey(m.name)!==profKey(D[1].name)){D[0].name=m.name;Object.assign(D[0],ownedLook(m,m.look));if(D[0].col===D[1].col)D[1].col=FREE_COLS.find(k=>k!==D[0].col)}}
+  [0,1].forEach(i=>{const p=profs[profKey(D[i].name)],fold=!!p&&!drvEdit[i]&&document.activeElement!==$('fN'+i);
+    $('fN'+i).hidden=fold;$('dPick'+i).hidden=!fold;$('dK'+i).classList.toggle('fold',fold);
+    if(fold)$('dPick'+i).innerHTML='<b>'+esc(p.name)+'</b><button type="button" class="link" data-chg="'+i+'">Changer de pilote</button>'});
   $('dLab0').textContent=on?'Ton prénom':'Pilote 1';$('drv1').hidden=on;$('drvWait').hidden=!on;
   const plist=Object.values(profs).sort((a,b)=>(b.stats.races||0)-(a.stats.races||0)).slice(0,8);
   [0,1].forEach(i=>{const me=profKey(D[i].name),other=profKey(D[1-i].name);
@@ -1303,7 +1315,8 @@ function renderDrivers(){
   if(p)Object.assign(d,ownedLook(p,p.look));else{if(!FREE_COLS.includes(d.col))d.col=FREE_COLS[i];d.car='formule';d.deco='none'}
   if(d.col===D[1-i].col)d.col=(p?p.owned.col:FREE_COLS).find(k=>k!==D[1-i].col)||d.col;
   renderDrivers()}));
-['dK0','dK1'].forEach((id,i)=>$(id).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;$('fN'+i).value=b.dataset.n;$('fN'+i).dispatchEvent(new Event('input'))}));
+['dK0','dK1'].forEach((id,i)=>$(id).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;drvEdit[i]=false;$('fN'+i).value=b.dataset.n;$('fN'+i).dispatchEvent(new Event('input'));$('fN'+i).blur();renderDrivers()}));
+['dPick0','dPick1'].forEach((id,i)=>$(id).addEventListener('click',e=>{if(!e.target.closest('[data-chg]'))return;e.preventDefault();drvEdit[i]=true;renderDrivers();$('fN'+i).focus();$('fN'+i).select()}));
 ['dSw0','dSw1'].forEach(id=>$(id).addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;
   const i=+b.dataset.i,d=setupSel.drivers[i];if(b.dataset.col)d.col=b.dataset.col;if(b.dataset.car)d.car=b.dataset.car;
   const p=getProfile(d.name);if(p){p.look=Object.assign(p.look,{col:d.col,car:d.car});saveProfile(p)}renderDrivers()}));
@@ -1325,7 +1338,7 @@ $('fGo').onclick=()=>{
   names.forEach((n,i)=>{if(!(on&&i===1))ensureProfile(n,looks[i])});
   store.set('cac-last',JSON.stringify({names:[$('fN0').value.trim(),on?(lastSetup.names||[])[1]||'':$('fN1').value.trim()],style}));
   const G=GP_SETS[setupSel.gpSet],gp=setupSel.type==='gp'?{name:G.name,stages:G.stages.slice(),idx:0,pts:[0,0],hist:[],theme:th}:null;
-  const ns=newGame(gp?gp.stages[0]:setupSel.circuit,names,th,gp,{style,looks,ghost:on});ns.n=(st&&st.n||0)+1;ns.tally=Object.assign({},st&&st.tally);
+  const ns=newGame(gp?gp.stages[0]:setupSel.circuit,names,th,gp,{style,looks,ghost:true});ns.n=(st&&st.n||0)+1;ns.tally=Object.assign({},st&&st.tally);
   if(on){ns.join={1:true};seat=0;store.set('cac-seat','0');store.set('cac-me',names[0])}
   ns.msg=[gp?gp.name+', étape 1 : '+CIRCUITS[ns.circuit].name+'.':'',style==='solo'?(mode==='local'?names[0]+' commence. '+names[1]+', ne regarde pas l\'écran !':'Chacun fait son parcours à son rythme.'):''].filter(Boolean).join(' ');
   podiumClosed='';sel=null;handoff='';
@@ -1482,7 +1495,7 @@ function render(){
   if(ana.id!==st.id){anaStop();ana.id=st.id}
   if(!st.over&&!ana.play&&ana.t!==null)anaStop();
   setCols(lookOf(st,0).col,lookOf(st,1).col);
-  $('vCar').setAttribute('aria-pressed',view==='car');$('zoom').setAttribute('aria-pressed',zoom);
+  $('vCar').setAttribute('aria-pressed',replaying&&ana.t!==null?rpCar:view==='car');$('zoom').setAttribute('aria-pressed',zoom);
   $('replay').hidden=st.round<1||(solo&&!st.over);
   const ch=chooser(st),cands=ch>=0?candidates(st,ch):[],okc=cands.filter(k=>k.ok);
   if(sel&&(ch<0||!okc.some(k=>k.tx===sel.tx&&k.ty===sel.ty)))sel=null;
@@ -1523,6 +1536,7 @@ function render(){
   const os=mode==='online'&&!archived?openSeat(st):-1;
   if(os>=0&&online.loaded){if(seat===null||seat===os){big='Bienvenue !';small=names[1-os]+' t\'invite à une course. Écris ton prénom pour prendre le volant.';col='var(--acc)'}
     else small=(st.round===0&&ch>=0?'Premier coup : un carreau dans la direction de ton choix. ':'')+'L\'autre pilote n\'a pas encore rejoint : envoie-lui le lien.'}
+  if(staleTrack(st))small='⚠️ Ce circuit a été redessiné depuis le début de cette course : les traces ne tombent plus sur la nouvelle piste. Lance une nouvelle course. '+small;
   t.style.color=col;t.querySelector('b').textContent=big;t.querySelector('small').textContent=small;
   const needSeat=mode==='online'&&online.loaded&&(seat===null||os>=0&&seat===os)&&!online.readOnly&&!archived;
   if($('joinBox').hidden&&needSeat&&os>=0&&!$('jName').value){const me=store.get('cac-me')||'';if(me&&profKey(me)!==profKey(names[1-os]))$('jName').value=me}
@@ -1678,7 +1692,9 @@ $('rNext').onclick=()=>{if(rIdx<RULES.length-1){rIdx++;renderRules()}else $('rul
 $('hRules').onclick=$('gRules').onclick=()=>{rIdx=0;renderRules();$('rulesBox').hidden=false};
 $('rClose').onclick=()=>{$('rulesBox').hidden=true};
 $('zoom').onclick=()=>{zoom=!zoom;render()};
-$('vCar').onclick=()=>{view=view==='car'?'pen':'car';store.set('cac-view',view);if(view==='pen'){anaStop();if(shown.anim)cancelAnimationFrame(shown.anim);shown.anim=null}render()};
+$('vCar').onclick=()=>{
+  if(replaying&&ana.t!==null){rpCar=!rpCar;store.set('cac-rpview',rpCar?'car':'');const st=cur();render();anaPlace(st,ana.t);anaUI(st);return}
+  view=view==='car'?'pen':'car';store.set('cac-view',view);if(view==='pen'){anaStop();if(shown.anim)cancelAnimationFrame(shown.anim);shown.anim=null}render()};
 // ---------- replay et analyse : un curseur de temps (en tours) qu'on fait défiler ou qu'on déplace à la main ----------
 // pendant l'analyse, le zoom suit les deux voitures
 function anaPlace(st,t){const q=placeCars(st,t);anaTrail(st,t,q);if(zoom&&q.length){
@@ -1691,7 +1707,8 @@ function anaTrail(st,t,q){
   st.players.forEach((p,i)=>{const g=document.getElementById('rtr'+i);if(!g)return;
     const P=pathPts(p),n=P.length-1,k=Math.max(0,Math.min(n,Math.floor(t+1e-9))),pts=P.slice(0,k+1);
     if(k<n&&q[i])pts.push([+q[i].x.toFixed(3),+q[i].y.toFixed(3)]);
-    g.innerHTML='<polyline points="'+pts.map(v=>v.join(',')).join(' ')+'" fill="none" stroke="var(--p'+i+')" stroke-width=".16" stroke-linejoin="round" stroke-linecap="round"/>'+
+    g.innerHTML=rpCar?'<polyline points="'+pts.map(v=>v.join(',')).join(' ')+'" fill="none" stroke="var(--p'+i+')" stroke-width=".1" stroke-dasharray=".2 .25" opacity=".8"/>':
+      '<polyline points="'+pts.map(v=>v.join(',')).join(' ')+'" fill="none" stroke="var(--p'+i+')" stroke-width=".16" stroke-linejoin="round" stroke-linecap="round"/>'+
       P.slice(0,k+1).map(v=>'<circle cx="'+v[0]+'" cy="'+v[1]+'" r=".17" fill="var(--p'+i+')"/>').join('')});
 }
 function anaMax(st){return Math.max(1,...st.players.map(p=>pathPts(p).length-1))}
@@ -1699,7 +1716,8 @@ function anaTake(){
   if(shown.anim){cancelAnimationFrame(shown.anim);shown.anim=null}
   const was=replaying;replaying=true;sel=null;if(!was||!document.getElementById('car0'))render();
 }
-function anaStop(){cancelAnimationFrame(ana.raf);if(ana.play)engStop();ana.play=false;ana.t=null;ana.podium=false;replaying=false}
+let rpCar=store.get('cac-rpview')==='car';
+function anaStop(){cancelAnimationFrame(ana.raf);engStop();ana.play=false;ana.t=null;ana.podium=false;replaying=false}
 function startReplay(fromPodium){
   const st=cur(),M=anaMax(st);
   ana.podium=!!fromPodium;if(fromPodium||ana.t===null||ana.t>=M-1e-6)ana.t=0;
