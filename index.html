@@ -1655,7 +1655,7 @@ function render(){
   let m=st.msg||'';if(ch>=0&&!okc.length){const sp=Math.max(1,Math.round(Math.hypot(st.players[ch].vx,st.players[ch].vy)));m='Aucun point possible : sortie de piste ! À ta vitesse, ça coûte '+sp+' tour'+(sp>1?'s':'')+' sans jouer.'}
   $('msg').textContent=m;
   let status='';
-  if(mode==='online'){if(online.err)status=online.err;else if(online.loaded&&seat!==null)status=seat===-1?'Tu regardes la course.':'Tu conduis la voiture '+(seat===0?'rouge':'bleue')+' sur cet appareil.'}
+  if(mode==='online'){if(online.err)status=online.err;else if(online.loaded&&seat!==null)status=seat===-1?'Tu regardes la course.':'Tu conduis la voiture '+COLORS[lookOf(st,seat).col].n.toLowerCase()+' sur cet appareil.'}
   else if(TR)status=TR.k==='comp'?'Compétition : bats les pilotes IA pour gagner les médailles.':'Contre la montre : améliore ton record sur ce circuit.';
   else status=st.style==='solo'?'Deux pilotes sur cet écran : chacun son parcours, l\'un après l\'autre.':'Deux pilotes sur cet écran : chacun son tour, sans regarder.';
   $('status').textContent=status;
