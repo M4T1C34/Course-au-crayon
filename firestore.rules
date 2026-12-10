@@ -1,0 +1,42 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function google() { return signedIn() && request.auth.token.firebase.sign_in_provider != 'anonymous'; }
+
+    // courses en ligne (un salon par lien) et messagerie
+    match /salons/{document=**} {
+      allow read, write: if signedIn();
+    }
+    // pilote de chaque compte Google (stats, crédits, garage) et son code ami
+    match /joueurs/{uid} {
+      allow read: if signedIn();
+      allow write: if signedIn() && request.auth.uid == uid;
+
+      // amis : chacun des deux peut écrire la fiche de l'autre (demande, acceptation, retrait)
+      match /amis/{o} {
+        allow read, delete: if signedIn() && (request.auth.uid == uid || request.auth.uid == o);
+        allow create, update: if google() && (request.auth.uid == uid || request.auth.uid == o);
+      }
+      // invitations reçues : seul un ami peut en envoyer
+      match /invitations/{id} {
+        allow read, update: if signedIn() && (request.auth.uid == uid || resource.data.from == request.auth.uid);
+        allow delete: if signedIn() && request.auth.uid == uid;
+        allow create: if google() && request.resource.data.from == request.auth.uid
+          && get(/databases/$(database)/documents/joueurs/$(uid)/amis/$(request.auth.uid)).data.etat == 'ami';
+      }
+      // invitations envoyées (l'invité y note sa réponse)
+      match /envoyees/{id} {
+        allow create, delete: if signedIn() && request.auth.uid == uid;
+        allow read, update: if signedIn() && (request.auth.uid == uid || resource.data.to == request.auth.uid);
+      }
+      // téléphones à prévenir par notification : lisibles par ses amis (et ceux qui lui ont fait une demande),
+      // pour que le programme d'envoi les prévienne ; un abonnement seul ne permet pas d'envoyer sans la clé secrète
+      match /appareils/{id} {
+        allow write: if signedIn() && request.auth.uid == uid;
+        allow read: if signedIn() && (request.auth.uid == uid
+          || exists(/databases/$(database)/documents/joueurs/$(uid)/amis/$(request.auth.uid)));
+      }
+    }
+  }
+}

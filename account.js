@@ -31,7 +31,7 @@
     },
     async signOut(){await au.signOut();try{await au.signInAnonymously()}catch(e){}},
     async load(){const u=pub();if(!u)return null;const d=await fs().doc('joueurs/'+u.uid).get();return d.exists?(d.data().profile||null):null},
-    async save(p){const u=pub();if(!u)return;await fs().doc('joueurs/'+u.uid).set(clean({profile:p,name:p.name,updated:Date.now()}))},
+    async save(p){const u=pub();if(!u)return;await fs().doc('joueurs/'+u.uid).set(clean({profile:p,name:p.name,updated:Date.now()}),{mergeFields:['profile','name','updated']})},
     async get(uid){const d=await fs().doc('joueurs/'+uid).get();return d.exists?(d.data().profile||null):null}
   };
 })();

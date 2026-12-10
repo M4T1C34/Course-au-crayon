@@ -1,0 +1,7 @@
+{
+  "name": "course-au-crayon-notifier",
+  "private": true,
+  "description": "Envoie les notifications push de Course au crayon (à héberger sur Vercel)",
+  "engines": { "node": ">=18" },
+  "dependencies": { "web-push": "^3.6.7" }
+}

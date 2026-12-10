@@ -7,3 +7,5 @@ window.FIREBASE_CONFIG = {
   messagingSenderId: "975243477095",
   appId: "1:975243477095:web:48a0020d40630b518614c2"
 };
+// Programme qui envoie les notifications push (projet Vercel « notifier » de ce dépôt). Vide : pas de notifications.
+window.NOTIFIER_URL = "";

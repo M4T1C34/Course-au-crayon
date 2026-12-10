@@ -19,6 +19,7 @@
 <script src="qrcode.js"></script>
 <script src="db-adapter.js"></script>
 <script src="account.js"></script>
+<script src="amis.js"></script>
 </head>
 <body>
 <title>Course au crayon</title>
@@ -59,6 +60,15 @@ button{font:inherit;color:inherit}
 .menu button:hover{transform:translateX(3px)}
 .menu button:focus-visible,.cta:focus-visible,.card:focus-visible{outline:3px solid #fff;outline-offset:2px}
 .note{color:var(--tx2);font-size:14px;margin:14px 0 0;max-width:34em}
+.frRow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 0;border-top:1px solid var(--ln)}.frRow:first-of-type{border-top:0}
+.frRow>i{width:14px;height:14px;border-radius:50%;flex:none}.frRow>div{flex:1;min-width:9em}.frRow small{display:block;color:var(--tx2);font-weight:600;font-size:13px}
+.frRow .btn{padding:9px 14px;font-size:15px}.frAct{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.frCode{font:400 38px/1 "Racing Sans One",sans-serif;letter-spacing:.14em;color:var(--acc);margin:6px 0 10px}
+.frAdd{display:flex;gap:8px;margin-top:12px}.frAdd input{flex:1;min-width:0;text-transform:uppercase;letter-spacing:.12em;font:800 18px Nunito,sans-serif}
+.panel h3{margin:0 0 6px}.frMsg{color:var(--acc);font-weight:700;margin:0}
+.nb{background:#ff4d5e;color:#fff;border-radius:999px;padding:2px 9px;font:800 13px Nunito,sans-serif;margin-left:8px}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:max(16px,env(safe-area-inset-bottom,0px));z-index:95;width:min(460px,calc(100% - 32px));background:var(--pan);color:var(--tx);border:2px solid var(--acc);border-radius:16px;padding:12px 14px;display:flex;gap:10px;align-items:center;box-shadow:0 14px 40px rgba(0,0,0,.5)}
+.toast[hidden]{display:none}.toast>div{flex:1;min-width:0}.toast b{display:block}.toast span{color:var(--tx2);font-size:14px}.toast .btn{padding:9px 14px}
 .homeQ{position:absolute;top:max(16px,env(safe-area-inset-top,0px));right:max(4vw,16px);z-index:2;width:48px;height:48px;border-radius:50%;border:1px solid var(--ln);background:rgba(26,29,37,.92);color:var(--tx);font:800 24px/1 Nunito,sans-serif;cursor:pointer}
 .homeQ:focus-visible{outline:3px solid #fff;outline-offset:2px}
 .menu button.sub{background:transparent;border:0;padding:8px 4px;font-size:15px;color:var(--tx2);justify-content:flex-start}
@@ -285,6 +295,7 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--acc)}
     <p class="tag">Le jeu de course sur papier quadrillé, comme à la maison. Coup par coup ou chacun son parcours, sur un seul écran ou chacun sur son téléphone.</p>
     <nav class="menu" id="hMain">
       <button id="hPlay" class="big">Jouer <small id="hPlayS"></small></button>
+      <button id="hFriends" hidden>Amis <small id="hFriendsS">invite ton père à jouer</small></button>
       <button id="hShare" hidden>Inviter l'autre pilote <small id="hShareS">envoyer le lien</small></button>
       <button id="hPilots">Pilotes et garage <small id="hPilotsS">stats, crédits, voitures</small></button>
       <button id="hSet">Réglages <small>sons, taille des ronds</small></button>
@@ -318,6 +329,12 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--acc)}
     <div class="goBar"><button class="cta" id="fGo">Départ !</button><p class="hint" id="sNote"></p></div>
   </div>
 </section>
+
+<section id="friends" hidden>
+  <header class="top pad-x"><button class="back" id="frBack">‹ Menu</button><h2>Amis</h2></header>
+  <div class="setupIn pad-x" id="frBody"></div>
+</section>
+<div class="toast" id="toast" hidden role="status" aria-live="polite"><div><b id="toastT"></b><span id="toastB"></span></div><button class="btn yel" id="toastGo">Voir</button><button class="link" id="toastX" aria-label="Fermer">✕</button></div>
 
 <section id="pilots" hidden>
   <header class="top pad-x"><button class="back" id="plBack">‹ Menu</button><h2>Pilotes</h2></header>
@@ -942,23 +959,25 @@ function writeErr(e){
   else online.err='Le coup n\'est pas parti (connexion ?). Réessaie dans un instant.';
   render();
 }
-async function writeAll(s){s.n=(cur().n||0)+1;online.state=s;online.exists=true;render();try{await docRef.set(s)}catch(e){writeErr(e)}}
+async function writeAll(s){s.n=(cur().n||0)+1;if(!s.uids&&online.state&&online.state.uids&&online.state.id===s.id)s.uids=online.state.uids;online.state=s;online.exists=true;render();try{await docRef.set(s);return true}catch(e){writeErr(e)}}
+// prévient l'autre pilote (notification push) une fois le coup enregistré
+function pingCourse(ev){if(window.FRIENDS&&mode==='online')window.FRIENDS.ping('course',{room:window.ROOM||'',ev:ev||''})}
 async function submitPick(i,val){
   sel=null;
   if(cur().style==='solo'){
     const s=resolveSolo(cur(),i,val);
     if(mode==='local'){saveLocal(s);return}
-    if(s.over||!online.exists){writeAll(s);return}
+    if(s.over||!online.exists){if(await writeAll(s))pingCourse();return}
     online.state=s;render();
-    try{await docRef.update({solo:{[i]:s.players[i]}})}catch(e){writeErr(e)}
+    try{await docRef.update({solo:{[i]:s.players[i]}});pingCourse()}catch(e){writeErr(e)}
     return;
   }
   const s=clone(cur());s.picks=s.picks||{};s.picks[i]=val;
   const both=[0,1].every(j=>pickOf(s,j));
   if(mode==='local'){saveLocal(both?resolve(s):s);return}
-  if(both||!online.exists){writeAll(both?resolve(s):s);return}
+  if(both||!online.exists){if(await writeAll(both?resolve(s):s))pingCourse();return}
   online.state=s;render();
-  try{await docRef.update({picks:{[i]:val}})}catch(e){writeErr(e)}
+  try{await docRef.update({picks:{[i]:val}});pingCourse()}catch(e){writeErr(e)}
 }
 
 // ---------- dessin ----------
@@ -1259,7 +1278,8 @@ function miniCar(i,lk){return carSVG(i,lk,false)}
 
 function show(name){
   if(name!=='game'||archived&&screen!=='game'){if(name!=='game')archived=null;anaStop()}
-  screen=name;['home','setup','game','pilots'].forEach(s=>$(s).hidden=s!==name);
+  screen=name;['home','setup','game','pilots','friends'].forEach(s=>$(s).hidden=s!==name);
+  if(name==='friends')renderFriends();else if(typeof frMsg!=='undefined')frMsg='';
   if(name==='home')homeStart();else homeStop();
   if(name==='setup')renderSetup();
   if(name==='pilots')renderPilots();
@@ -1360,6 +1380,7 @@ function renderSetup(){
       (r&&r.best!=null?'Ton record sur '+esc(c.name)+' : '+fr2(r.best)+' coups. Ton fantôme roule avec toi, à toi de le battre !':'Premier essai sur '+esc(c.name)+' : ton parcours deviendra ton fantôme.')+' Le temps compte les coups, plus la part du dernier coup avant la ligne (42,75 = 42 coups et les trois quarts du suivant).';
     if(busy&&confirmNew)$('fGo').textContent='Sûr ? L\'essai en cours sera effacé';return}
   $('sNote').textContent=setupMode==='online'?(online.readOnly?'Tu peux regarder, mais pas lancer de course : le jeu en ligne refuse l\'écriture.':busy?'Une course en ligne est en cours : la lancer à nouveau l\'effacera pour les deux pilotes.':'Mode fantôme : les deux voitures partent du même point et se traversent sans se gêner, chacun sur son téléphone.'):(setupSel.style==='solo'?'Le premier pilote joue tout son parcours, puis passe l\'écran au second.':'Vous jouerez chacun votre tour sur cet écran, sans regarder le coup de l\'autre.');
+  {const pi=setupMode==='online'&&pendInv();if(pi&&!online.readOnly)$('sNote').textContent='Course avec '+pi.name+' : choisis le circuit et le déroulement, puis Départ. '+pi.name+' recevra l\'invitation tout de suite.'}
 }
 // Les pilotes : prénom, couleur et voiture (parmi celles achetées au garage)
 const drvEdit=[false,false];
@@ -1403,7 +1424,7 @@ $('gpSets').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b
 $('styles').addEventListener('click',e=>{const b=e.target.closest('.mode');if(!b)return;setupSel.style=b.dataset.s;renderSetup()});
 $('tSimple').onclick=()=>{setupSel.type='simple';renderSetup()};
 $('tGp').onclick=()=>{setupSel.type='gp';renderSetup()};
-$('sBack').onclick=()=>show('home');
+$('sBack').onclick=()=>{store.set('cac-invite','');show('home')};
 $('fGo').onclick=()=>{
   if(isTrial(setupMode)){const t=loadSlot('cac-trial');if(inProgress(t)&&!confirmNew){confirmNew=true;renderSetup();return}confirmNew=false;
     const d=setupSel.drivers[0],n=$('fN0').value.trim()||DEFAULT_NAMES[0];
@@ -1421,6 +1442,9 @@ $('fGo').onclick=()=>{
   const G=GP_SETS[setupSel.gpSet],gp=setupSel.type==='gp'?{name:G.name,stages:G.stages.slice(),idx:0,pts:[0,0],hist:[],theme:th}:null;
   const ns=newGame(gp?gp.stages[0]:setupSel.circuit,names,th,gp,{style,looks,ghost:true});ns.n=(st&&st.n||0)+1;ns.tally=Object.assign({},st&&st.tally);
   if(on){ns.join={1:true};seat=0;store.set('cac-seat','0');store.set('cac-me',names[0])}
+  const pi=on&&pendInv();
+  if(pi&&FR){store.set('cac-invite','');ns.inv={uid:pi.uid,name:pi.name};if(accUser)ns.uids={0:accUser.uid};
+    setTimeout(()=>FR.invite(pi.uid,pi.name,{room:window.ROOM||'',circuit:CIRCUITS[ns.circuit].name,style},names[0]).catch(()=>{online.err='L\'invitation n\'est pas partie. Vérifie que vous êtes bien amis.';render()}),300)}
   ns.msg=[gp?gp.name+', étape 1 : '+CIRCUITS[ns.circuit].name+'.':'',style==='solo'?(mode==='local'?names[0]+' commence. '+names[1]+', ne regarde pas l\'écran !':'Chacun fait son parcours à son rythme.'):''].filter(Boolean).join(' ');
   podiumClosed='';sel=null;handoff='';
   if(mode==='local')saveLocal(ns);else writeAll(ns);
@@ -1535,6 +1559,75 @@ $('plBody').addEventListener('submit',e=>{e.preventDefault();const n=($('plName'
 $('plBack').onclick=()=>show('home');
 $('hPilots').onclick=()=>show('pilots');
 
+// ---------- amis et invitations (site, avec un compte Google) ----------
+const FR=window.FRIENDS||null,T0=Date.now();let frS={on:false,code:'',friends:[],invites:[],sent:[]},frMsg='',frRm='',frPush='',pendJoin=false;const frToasted=new Set();
+function pendInv(){try{return JSON.parse(store.get('cac-invite')||'null')}catch(e){return null}}
+function myName(){const m=myProfile(),u=accUser||(ACC&&ACC.user());return m?m.name:(u&&String(u.name||'').trim().split(/\s+/)[0].slice(0,16))||getProfile(store.get('cac-me'))?.name||'Pilote'}
+function myCol(){const m=myProfile();return m?m.look.col:'rouge'}
+function frCount(){return frS.invites.filter(i=>i.etat==='attente').length+frS.friends.filter(f=>f.etat==='recue').length}
+const frErr=e=>({'no-account':'Connecte-toi d\'abord avec Google.','bad-code':'Un code ami a 6 lettres ou chiffres.','self':'C\'est ton propre code !','unknown':'Aucun pilote avec ce code. Vérifie les lettres.',
+  'denied':'Les notifications sont bloquées pour ce site : autorise-les dans les réglages du navigateur.','ios-install':'Sur iPhone : touche Partager puis « Sur l\'écran d\'accueil », ouvre le jeu depuis l\'icône, puis reviens ici.',
+  'unsupported':'Ce navigateur ne sait pas recevoir de notifications.'})[e&&e.code]||'Ça n\'a pas marché, réessaie dans un instant.';
+// changer de salon : le lien de la course (#code) est lu au chargement de la page
+function goRoom(room,open){store.set('cac-room',room);store.set('cac-seat','');store.set('cac-open',open);location.hash=room;location.reload()}
+function renderFriends(){
+  if(!FR)return;
+  const S=frS,dot=c=>'<i style="background:'+(COLORS[c]||COLORS.bleu).v+'"></i>',P=x=>'<div class="panel">'+x+'</div>';
+  let h=frMsg?'<p class="frMsg">'+esc(frMsg)+'</p>':'';
+  if(!S.on){$('frBody').innerHTML=h+P('<h3>Joue avec tes amis</h3><p class="hint">Connecte-toi avec Google pour avoir un code ami, inviter ton père à une course et être prévenu quand c\'est ton tour.</p><button class="btn yel" id="frIn" style="width:100%;margin-top:12px">Se connecter avec Google</button>');return}
+  const inv=S.invites.filter(i=>i.etat==='attente'),req=S.friends.filter(f=>f.etat==='recue'),fr=S.friends.filter(f=>f.etat==='ami'),wait=S.friends.filter(f=>f.etat==='envoyee');
+  if(inv.length)h+=P('<h3>Invitations</h3>'+inv.map(i=>'<div class="frRow"><div><b>'+esc(i.fromName||'Un ami')+' t\'invite à une course</b><small>'+esc([i.circuit,i.style==='solo'?'chacun son parcours':i.style?'coup par coup':''].filter(Boolean).join(' · '))+'</small></div><div class="frAct"><button class="btn yel" data-iok="'+esc(i.id)+'">Accepter</button><button class="btn ghost" data-ino="'+esc(i.id)+'">Refuser</button></div></div>').join(''));
+  if(req.length)h+=P('<h3>Demandes d\'ami</h3>'+req.map(f=>'<div class="frRow">'+dot(f.col)+'<div><b>'+esc(f.name||'Pilote')+'</b><small>veut être ton ami</small></div><div class="frAct"><button class="btn yel" data-fok="'+esc(f.uid)+'">Accepter</button><button class="btn ghost" data-rm="'+esc(f.uid)+'">Refuser</button></div></div>').join(''));
+  h+=P('<h3>Mes amis</h3>'+(fr.length?fr.map(f=>{const sv=S.sent.find(x=>x.to===f.uid&&(x.etat==='attente'||Date.now()-(x.at||0)<864e5));
+    const st=sv?(sv.etat==='attente'?'invitation envoyée'+(sv.circuit?' · '+sv.circuit:'')+', en attente':sv.etat==='acceptee'?'a accepté ta course':sv.etat==='refusee'?'a refusé ta dernière invitation':''):'';
+    return'<div class="frRow">'+dot(f.col)+'<div><b>'+esc(f.name||'Pilote')+'</b>'+(st?'<small>'+esc(st)+'</small>':'')+'</div><div class="frAct">'+
+      (sv&&sv.etat==='acceptee'&&sv.room?'<button class="btn yel" data-room="'+esc(sv.room)+'">Aller à la course</button>':'<button class="btn yel" data-inv="'+esc(f.uid)+'">Inviter à une course</button>')+
+      (sv&&sv.etat==='attente'?'<button class="link" data-cancel="'+esc(sv.id)+'">Annuler</button>':'')+
+      '<button class="link" data-rm="'+esc(f.uid)+'">'+(frRm===f.uid?'Sûr ? Retirer':'Retirer')+'</button></div></div>'}).join(''):'<p class="hint">Pas encore d\'ami. Envoie ton code ou ton lien d\'ami ci-dessous.</p>')+
+    wait.map(f=>'<div class="frRow">'+dot(f.col)+'<div><b>'+esc(f.name||'Pilote')+'</b><small>demande envoyée, en attente</small></div><button class="link" data-rm="'+esc(f.uid)+'">Annuler</button></div>').join(''));
+  h+=P('<h3>Ajouter un ami</h3><p class="hint" style="margin:0">Ton code ami</p><p class="frCode">'+esc(S.code)+'</p><button class="btn ghost" id="frShare" style="width:100%">📨 Envoyer mon lien d\'ami</button>'+
+    '<form class="frAdd" id="frAdd"><input id="frCodeIn" maxlength="7" placeholder="CODE" autocomplete="off" aria-label="Code ami"><button class="btn yel">Ajouter</button></form>');
+  h+=P('<h3>Notifications</h3><p class="hint" id="frPushT">…</p><button class="btn ghost" id="frPush" style="width:100%;margin-top:10px" hidden></button>');
+  $('frBody').innerHTML=h;
+  FR.push.state().then(p=>{frPush=p;if(screen!=='friends'||!$('frPushT'))return;
+    $('frPushT').textContent={on:'Activées sur ce téléphone : invitation, demande d\'ami, « à toi de jouer » et messages arrivent même jeu fermé.',off:'Pour être prévenu même quand le jeu est fermé : invitation, demande d\'ami, « à toi de jouer ».',
+      denied:frErr({code:'denied'}),'ios-install':frErr({code:'ios-install'}),unsupported:window.NOTIFIER_URL?frErr({code:'unsupported'}):'Les notifications push arrivent bientôt. En attendant, les alertes s\'affichent quand le jeu est ouvert.'}[p];
+    const b=$('frPush');b.hidden=!(p==='on'||p==='off');b.textContent=p==='on'?'Couper les notifications sur ce téléphone':'🔔 Activer les notifications';b.className=p==='on'?'btn ghost':'btn yel'});
+}
+function frAct(p,ok){frMsg='';p.then(m=>{if(m)frMsg=m;renderFriends()}).catch(e=>{frMsg=frErr(e);renderFriends()})}
+if(FR){
+  $('frBack').onclick=()=>show('home');$('hFriends').onclick=()=>show('friends');
+  $('frBody').addEventListener('submit',e=>{e.preventDefault();const c=$('frCodeIn').value;frAct(FR.add(c,myName(),myCol()).then(r=>r.etat==='ami'?'Vous êtes amis avec '+r.name+' !':'Demande envoyée à '+r.name+'. Il la verra dans ses Amis.'))});
+  $('frBody').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset,S=frS;
+    if(b.id==='frIn'){ACC.signIn().catch(er=>{frMsg=accErr(er);renderFriends()});return}
+    if(b.id==='frShare'){const url=FR.link();(async()=>{try{if(navigator.share){await navigator.share({title:'Course au crayon',text:'Ajoute-moi en ami sur Course au crayon (mon code : '+S.code+') :',url});return}}catch(x){return}
+      try{await navigator.clipboard.writeText(url);frMsg='Lien copié : colle-le dans un message.'}catch(x){frMsg=url}renderFriends()})();return}
+    if(b.id==='frPush'){frAct(frPush==='on'?FR.push.disable().then(()=>'Notifications coupées sur ce téléphone.'):FR.push.enable().then(()=>'Notifications activées sur ce téléphone !'));return}
+    if(d.iok){const i=S.invites.find(x=>x.id===d.iok);if(i)FR.answer(i,true).then(()=>goRoom(i.room,'join')).catch(er=>{frMsg=frErr(er);renderFriends()});return}
+    if(d.ino){const i=S.invites.find(x=>x.id===d.ino);if(i)frAct(FR.answer(i,false).then(()=>'Invitation refusée.'));return}
+    if(d.fok){const f=S.friends.find(x=>x.uid===d.fok);frAct(FR.accept(d.fok,myName(),myCol()).then(()=>'Vous êtes amis avec '+(f&&f.name||'ton ami')+' !'));return}
+    if(d.rm){const f=S.friends.find(x=>x.uid===d.rm);if(f&&f.etat==='ami'&&frRm!==d.rm){frRm=d.rm;renderFriends();return}frRm='';frAct(FR.remove(d.rm).then(()=>''));return}
+    if(d.cancel){const x=S.sent.find(y=>y.id===d.cancel);if(x)frAct(FR.cancel(x).then(()=>'Invitation annulée.'));return}
+    if(d.room){goRoom(d.room,'join');return}
+    if(d.inv){const f=S.friends.find(x=>x.uid===d.inv);if(!f)return;store.set('cac-invite',JSON.stringify({uid:f.uid,name:f.name||'ton ami'}));goRoom(Math.random().toString(36).slice(2,8),'setup')}});
+  // bandeau d'alerte : nouvelle invitation, demande d'ami, réponse à ton invitation
+  const toast=(t,b,go)=>{$('toastT').textContent=t;$('toastB').textContent=b;$('toast').hidden=false;$('toastGo').onclick=()=>{$('toast').hidden=true;go()};clearTimeout(toast.t);toast.t=setTimeout(()=>$('toast').hidden=true,12000);try{sfx('win')}catch(e){}};
+  $('toastX').onclick=()=>$('toast').hidden=true;
+  FR.onChange(S=>{frS=S;
+    const fresh=x=>(x.rep||x.at||0)>T0-5000,once=k=>{if(frToasted.has(k))return false;frToasted.add(k);return true};
+    for(const i of S.invites)if(i.etat==='attente'&&fresh(i)&&once('i'+i.id))toast((i.fromName||'Un ami')+' t\'invite à une course',i.circuit?'Circuit : '+i.circuit:'',()=>show('friends'));
+    for(const f of S.friends)if(f.etat==='recue'&&fresh(f)&&once('f'+f.uid))toast('Demande d\'ami',(f.name||'Un pilote')+' veut être ton ami.',()=>show('friends'));
+    for(const x of S.sent)if(x.etat!=='attente'&&fresh(x)&&once('s'+x.id+x.etat))toast(x.etat==='acceptee'?(x.toName||'Ton ami')+' a accepté !':(x.toName||'Ton ami')+' ne peut pas jouer',x.etat==='acceptee'?'La course commence.':'Invitation refusée pour cette fois.',()=>{if(x.etat==='acceptee'&&x.room===window.ROOM)openMode('online');else if(x.etat==='acceptee')goRoom(x.room,'');else show('friends')});
+    // un code ami reçu par lien : on envoie la demande dès qu'on est connecté
+    const ac=store.get('cac-addcode');if(S.on&&ac){store.set('cac-addcode','');frAct(FR.add(ac,myName(),myCol()).then(r=>r.etat==='ami'?'Vous êtes amis avec '+r.name+' !':'Demande d\'ami envoyée à '+r.name+'.'))}
+    if(screen==='friends')renderFriends();else if(screen==='home'||screen==='game')render()});
+  // notification reçue pendant que le jeu est ouvert
+  FR.onMessage(d=>{const L=d.link||'',room=(L.split('#')[1]||'');
+    toast(d.title||'Course au crayon',d.body||'',()=>{if(L.includes('?amis'))show('friends');else if(room&&room===window.ROOM)openMode('online');else if(room)goRoom(room,'')})});
+  // une notification touchée qui mène à une autre course : on recharge sur le bon salon
+  window.addEventListener('hashchange',()=>{const r=(location.hash||'').slice(1);if(r&&window.ROOM&&r!==window.ROOM){store.set('cac-room',r);location.reload()}});
+}
+
 // ---------- réglages ----------
 function renderSet(){
   $('sOn').checked=SET.on;$('sVol').value=SET.vol;$('sRing').value=SET.ring;
@@ -1572,7 +1665,10 @@ function render(){
     const np=Object.keys(allProfiles()).length;$('hPilotsS').textContent=np?np+' pilote'+(np>1?'s':'')+' · stats, garage':'stats, crédits, voitures';
     $('hOnline').hidden=!db;$('hMain').hidden=homeSub;$('hPlayM').hidden=!homeSub;
     const so=online.state,sl=loadSlot('cac-local'),stt=loadSlot('cac-trial'),me=myProfile()||getProfile(store.get('cac-me'))||getProfile(setupSel.drivers[0].name),mc=medalCount(me);
-    $('hOnlineS').textContent=!online.loaded?'connexion…':inProgress(so)?'reprendre · tour '+so.round:'chacun sur son téléphone';
+    const myTurn=so&&!so.over&&seat!==null&&seat>=0&&so.players[seat]&&(so.style==='solo'?!so.players[seat].done:!pickOf(so,seat));
+    $('hOnlineS').textContent=!online.loaded?'connexion…':myTurn&&so.round>0?'à toi de jouer · tour '+(so.round+(so.style==='solo'?0:1)):inProgress(so)?'reprendre · tour '+so.round:'chacun sur son téléphone';
+    $('hFriends').hidden=!FR;if(FR){const n=frCount(),na=frS.friends.filter(f=>f.etat==='ami').length;
+      $('hFriendsS').innerHTML=n?'<span class="nb">'+n+'</span> à voir':!frS.on?'connecte-toi pour jouer avec tes amis':na?na+' ami'+(na>1?'s':''):'ajoute ton père avec ton code ami'}
     $('hLocalS').textContent=inProgress(sl)?'reprendre · tour '+sl.round:'à deux, on se passe le téléphone';
     const tg=k=>stt&&stt.trial&&stt.trial.k===k&&inProgress(stt)?'reprendre · coup '+movesOf(stt.players[0]):'';
     $('hGhostS').textContent=tg('ghost')||'bats ton record, avec ton fantôme';
@@ -1628,7 +1724,8 @@ function render(){
   else{big='Tour '+(st.round+1);small=[0,1].map(i=>names[i]+(pickOf(st,i)?' a choisi':' réfléchit')).join(', ')+'.';col='var(--tx)'}
   const os=mode==='online'&&!archived?openSeat(st):-1;
   if(os>=0&&online.loaded){if(seat===null||seat===os){big='Bienvenue !';small=names[1-os]+' t\'invite à une course. Écris ton prénom pour prendre le volant.';col='var(--acc)'}
-    else small=(st.round===0&&ch>=0?'Premier coup : un carreau dans la direction de ton choix. ':'')+'L\'autre pilote n\'a pas encore rejoint : envoie-lui le lien.'}
+    else{const sv=st.inv&&frS.sent.find(x=>x.room===window.ROOM&&x.to===st.inv.uid);
+      small=(st.round===0&&ch>=0?'Premier coup : un carreau dans la direction de ton choix. ':'')+(st.inv?(sv&&sv.etat==='refusee'?st.inv.name+' a refusé l\'invitation pour cette fois.':sv&&sv.etat==='acceptee'?st.inv.name+' a accepté : il arrive !':st.inv.name+' a reçu ton invitation : on attend qu\'il accepte.'):'L\'autre pilote n\'a pas encore rejoint : envoie-lui le lien.')}}
   if(TR&&ch>=0){const M=MEDALS[st.circuit],n=movesOf(st.players[0]);big=names[0]+', à toi !';
     small=(n===0?'Premier coup : un carreau dans la direction de ton choix. ':'')+(TR.k==='comp'?(M?'Objectifs : '+MED_ORDER.map(k=>MED[k].e+' '+fr2(M[k].sc)).join(' · ')+' coups. Les IA roulent en secret.':''):TR.none?'Premier essai : ce parcours deviendra ton fantôme.':'Ton fantôme (record '+fr2(TR.rec)+') roule avec toi, en transparent.')}
   if(staleTrack(st))small='⚠️ Ce circuit a été redessiné depuis le début de cette course : les traces ne tombent plus sur la nouvelle piste. Lance une nouvelle course. '+small;
@@ -1726,7 +1823,8 @@ $('joinBox').addEventListener('submit',e=>{e.preventDefault();
   seat=j;store.set('cac-seat',String(j));store.set('cac-me',name);$('jMsg').textContent='';
   const s=clone(st);s.names=Object.assign({},s.names,{[j]:name});s.looks=Object.assign({},s.looks,{[j]:look});s.join=Object.assign({},s.join,{[j]:false});s.players[j].name=name;
   online.state=s;render();
-  docRef.update({names:{[j]:name},looks:{[j]:look},join:{[j]:false}}).catch(writeErr);
+  if(accUser&&!accUser.isAnonymous)s.uids=Object.assign({},s.uids,{[j]:accUser.uid});
+  docRef.update(Object.assign({names:{[j]:name},looks:{[j]:look},join:{[j]:false}},accUser?{uids:{[j]:accUser.uid}}:{})).then(()=>pingCourse('join')).catch(writeErr);
 });
 $('changeSeat').onclick=()=>{seat=null;sel=null;store.set('cac-seat','');store.set('cac-me','');render()};
 $('nextStage').onclick=()=>{const st=cur();if(!st.over||!st.gp||st.gp.idx>=st.gp.stages.length-1)return;
@@ -1911,7 +2009,7 @@ $('chatForm').addEventListener('submit',async e=>{
   e.preventDefault();const text=$('chatIn').value.trim();if(!text||!chatRef)return;
   const st=cur(),name=seat===0||seat===1?st.players[seat].name:'Spectateur';
   $('chatIn').value='';$('chatGo').disabled=true;
-  try{await chatRef.add({text,name,seat:seat===null?-1:seat,at:Date.now()})}
+  try{await chatRef.add({text,name,seat:seat===null?-1:seat,at:Date.now()});if(window.FRIENDS)window.FRIENDS.ping('message',{room:window.ROOM||''})}
   catch(err){$('chatIn').value=text;$('chatNote').hidden=false;$('chatNote').textContent=err&&err.code==='invalid_argument'?'Message refusé par le jeu en ligne. Vérifie les règles Firebase.':'Message pas envoyé, réessaie.'}
   $('chatGo').disabled=false;
 });
@@ -1923,6 +2021,12 @@ function start(hot){
   if(hot&&hot.mode)mode=hot.mode;
   window.claude?.hot?.snapshot?.(()=>({local,mode,screen}));
   show(hot&&hot.screen?hot.screen:'home');
+  // liens spéciaux : ?ami=CODE (ajouter un ami), ?amis (écran des amis) ; après un rechargement : préparer la course d'un ami, rejoindre une invitation
+  if(FR){let q=null;try{q=new URLSearchParams(location.search)}catch(e){}
+    if(q&&(q.has('ami')||q.has('amis'))){if(q.get('ami'))store.set('cac-addcode',FR.normCode(q.get('ami')));try{history.replaceState(null,'',location.pathname+location.hash)}catch(e){}show('friends')}
+    const op=store.get('cac-open');store.set('cac-open','');
+    if(op==='setup'&&pendInv()){setupMode='online';show('setup')}
+    if(op==='join')pendJoin=true}
   connect();
 }
 async function connect(){
@@ -1941,8 +2045,10 @@ async function connect(){
     const me=store.get('cac-me')||'';
     if(s&&me&&seat!==-1){const k=s.players.findIndex(p=>profKey(p.name)===profKey(me)),ns=k>=0?k:null;if(ns!==seat){seat=ns;sel=null;store.set('cac-seat',ns===null?'':String(ns))}}
     accSeat(s);
+    if(pendJoin){pendJoin=false;openMode('online');const os=openSeat(s),me2=myProfile()||getProfile(store.get('cac-me'));
+      if(os>=0&&me2&&profKey(me2.name)!==profKey(s.players[1-os].name)){setTimeout(()=>{$('jName').value=me2.name;try{$('joinBox').requestSubmit()}catch(e){}},150)}}
     if(s&&s.style==='solo'&&!s.over&&!online.readOnly&&seat!==null&&seat>=0&&s.players.every(p=>p.done)){
-      const k='solo:'+s.id;if(resolvedKey!==k){resolvedKey=k;const r=clone(s),notes=[];finishRace(r,notes);r.msg=notes.join(' ');writeAll(r);return}
+      const k='solo:'+s.id;if(resolvedKey!==k){resolvedKey=k;const r=clone(s),notes=[];finishRace(r,notes);r.msg=notes.join(' ');writeAll(r).then(x=>x&&pingCourse());return}
     }
     if(s&&s.style!=='solo'&&!s.over&&!online.readOnly&&seat!==null&&seat>=0&&[0,1].every(j=>pickOf(s,j))){
       const k=s.round+':'+s.n;if(resolvedKey!==k){resolvedKey=k;writeAll(resolve(s));return}
