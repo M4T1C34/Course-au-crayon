@@ -300,7 +300,7 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--acc)}
     <p class="tag">Le jeu de course sur papier quadrillé, comme à la maison. Coup par coup ou chacun son parcours, sur un seul écran ou chacun sur son téléphone.</p>
     <nav class="menu" id="hMain">
       <button id="hPlay" class="big">Jouer <small id="hPlayS"></small></button>
-      <button id="hFriends" hidden>Amis <small id="hFriendsS">invite ton père à jouer</small></button>
+      <button id="hFriends" hidden>Amis <small id="hFriendsS">invite tes amis à jouer</small></button>
       <button id="hShare" hidden>👥 Inviter un ami <small id="hShareS">depuis ta liste d'amis</small></button>
       <button id="hPilots">Pilotes et garage <small id="hPilotsS">stats, crédits, voitures</small></button>
       <button id="hSet">Réglages <small>sons, taille des ronds</small></button>
@@ -1616,7 +1616,7 @@ function renderFriends(){
   if(!FR)return;
   const S=frS,dot=c=>'<i style="background:'+(COLORS[c]||COLORS.bleu).v+'"></i>',P=x=>'<div class="panel">'+x+'</div>';
   let h=frMsg?'<p class="frMsg">'+esc(frMsg)+'</p>':'';
-  if(!S.on){$('frBody').innerHTML=h+P('<h3>Joue avec tes amis</h3><p class="hint">Connecte-toi avec Google pour avoir un code ami, inviter ton père à une course et être prévenu quand c\'est ton tour.</p><button class="btn yel" id="frIn" style="width:100%;margin-top:12px">Se connecter avec Google</button>');return}
+  if(!S.on){$('frBody').innerHTML=h+P('<h3>Joue avec tes amis</h3><p class="hint">Connecte-toi avec Google pour avoir un code ami, inviter tes amis à une course et être prévenu quand c\'est ton tour.</p><button class="btn yel" id="frIn" style="width:100%;margin-top:12px">Se connecter avec Google</button>');return}
   const inv=S.invites.filter(i=>i.etat==='attente'),req=S.friends.filter(f=>f.etat==='recue'),fr=S.friends.filter(f=>f.etat==='ami'),wait=S.friends.filter(f=>f.etat==='envoyee');
   if(inv.length)h+=P('<h3>Invitations</h3>'+inv.map(i=>'<div class="frRow"><div><b>'+esc(i.fromName||'Un ami')+' t\'invite à une course</b><small>'+esc([i.circuit,i.style==='solo'?'chacun son parcours':i.style?'coup par coup':''].filter(Boolean).join(' · '))+'</small></div><div class="frAct"><button class="btn yel" data-iok="'+esc(i.id)+'">Accepter</button><button class="btn ghost" data-ino="'+esc(i.id)+'">Refuser</button></div></div>').join(''));
   if(req.length)h+=P('<h3>Demandes d\'ami</h3>'+req.map(f=>'<div class="frRow">'+dot(f.col)+'<div><b>'+esc(f.name||'Pilote')+'</b><small>veut être ton ami</small></div><div class="frAct"><button class="btn yel" data-fok="'+esc(f.uid)+'">Accepter</button><button class="btn ghost" data-rm="'+esc(f.uid)+'">Refuser</button></div></div>').join(''));
@@ -1715,7 +1715,7 @@ function render(){
     const myTurn=so&&!so.over&&seat!==null&&seat>=0&&so.players[seat]&&(so.style==='solo'?!so.players[seat].done:!pickOf(so,seat));
     $('hOnlineS').textContent=!online.loaded?'connexion…':myTurn&&so.round>0?'à toi de jouer · tour '+(so.round+(so.style==='solo'?0:1)):inProgress(so)?'reprendre · tour '+so.round:'chacun sur son téléphone';
     $('hFriends').hidden=!FR;if(FR){const n=frCount(),na=frS.friends.filter(f=>f.etat==='ami').length;
-      $('hFriendsS').innerHTML=n?'<span class="nb">'+n+'</span> à voir':!frS.on?'connecte-toi pour jouer avec tes amis':na?na+' ami'+(na>1?'s':''):'ajoute ton père avec ton code ami'}
+      $('hFriendsS').innerHTML=n?'<span class="nb">'+n+'</span> à voir':!frS.on?'connecte-toi pour jouer avec tes amis':na?na+' ami'+(na>1?'s':''):'ajoute un ami avec ton code ami'}
     $('hLocalS').textContent=inProgress(sl)?'reprendre · tour '+sl.round:'à deux, on se passe le téléphone';
     const tg=k=>stt&&stt.trial&&stt.trial.k===k&&inProgress(stt)?'reprendre · coup '+movesOf(stt.players[0]):'';
     $('hGhostS').textContent=tg('ghost')||'bats ton record, avec ton fantôme';
