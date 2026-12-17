@@ -1,12 +1,16 @@
 // Branche le jeu sur Firebase (Firestore) en imitant l'interface "db" utilisée par le jeu.
-// Chaque course a son propre salon, repéré par le code après # dans l'adresse.
+// Chaque course a son propre salon. Le salon est gardé sur l'appareil : l'adresse du jeu reste toujours la même.
+// (Un ancien lien avec #code, ou une notification, ouvre encore le bon salon, puis l'adresse est nettoyée.)
 (function(){
   const cfg=window.FIREBASE_CONFIG;
+  const AB='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  window.newRoomCode=()=>{let s='';try{for(const x of crypto.getRandomValues(new Uint8Array(5)))s+=AB[x%32]}catch(e){for(let i=0;i<5;i++)s+=AB[Math.floor(Math.random()*32)]}return s};
   let room=(location.hash||'').replace('#','').replace(/[^a-zA-Z0-9-]/g,'');
   let saved=null;try{saved=localStorage.getItem('cac-room')}catch(e){}
-  if(!room)room=saved||Math.random().toString(36).slice(2,8);
+  if(room&&room!==saved){try{localStorage.setItem('cac-seat','')}catch(e){}}
+  if(!room)room=saved||window.newRoomCode();
   try{localStorage.setItem('cac-room',room)}catch(e){}
-  if(location.hash!=='#'+room){try{history.replaceState(null,'','#'+room)}catch(e){location.hash=room}}
+  if(location.hash){try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}}
   window.ROOM=room;
   const base='salons/'+room+'/';
   // Firestore refuse les valeurs « undefined » : on les retire avant d'écrire
