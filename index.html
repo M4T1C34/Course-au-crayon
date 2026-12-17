@@ -1591,7 +1591,7 @@ function myCol(){const m=myProfile();return m?m.look.col:'rouge'}
 function frCount(){return frS.invites.filter(i=>i.etat==='attente').length+frS.friends.filter(f=>f.etat==='recue').length}
 const frErr=e=>({'no-account':'Connecte-toi d\'abord avec Google.','bad-code':'Un code ami a 6 lettres ou chiffres.','self':'C\'est ton propre code !','unknown':'Aucun pilote avec ce code. Vérifie les lettres.',
   'denied':'Les notifications sont bloquées pour ce site : autorise-les dans les réglages du navigateur.','ios-install':'Sur iPhone : touche Partager puis « Sur l\'écran d\'accueil », ouvre le jeu depuis l\'icône, puis reviens ici.',
-  'unsupported':'Ce navigateur ne sait pas recevoir de notifications.'})[e&&e.code]||'Ça n\'a pas marché, réessaie dans un instant.';
+  'unsupported':'Ce navigateur ne sait pas recevoir de notifications.','no-room':'Ce pilote n\'a pas encore de course en ligne. Demande-lui d\'en lancer une.'})[e&&e.code]||'Ça n\'a pas marché, réessaie dans un instant.';
 // changer de salon : la course est gardée sur l'appareil, l'adresse du jeu reste toujours la même
 function goRoom(room,open){store.set('cac-room',room);store.set('cac-seat','');store.set('cac-open',open);try{history.replaceState(null,'',location.pathname)}catch(e){}location.reload()}
 const newRoomCode=()=>window.newRoomCode?window.newRoomCode():Math.random().toString(36).slice(2,8);
@@ -1604,6 +1604,9 @@ function inviteFriend(f){const s=online.state,os=openSeat(s),nm=f.name||'ton ami
   store.set('cac-invite',JSON.stringify({uid:f.uid,name:nm}));goRoom(newRoomCode(),'setup');return Promise.resolve(false)}
 // fenêtre « X t'invite à une course » : accepter ou refuser sans quitter le jeu
 function frState(){return frS}
+function frErrMsg(e){return frErr(e)}
+// sans compte Google : le code ami d'un pilote mène à sa course en cours
+function joinByCode(code){return FR.who(code).then(p=>{if(!p.room)throw{code:'no-room'};if(p.room===window.ROOM)return'Tu es déjà dans la course de '+p.name+'.';goRoom(p.room,'join');return''})}
 function colV(c){return(COLORS[c]||COLORS.bleu).v}
 const askSkip=new Set();let askCur=null;
 function askNext(){if(!FR)return;const i=frS.invites.find(x=>x.etat==='attente'&&Date.now()-(x.at||0)<2*864e5&&!askSkip.has(x.id));
@@ -1616,7 +1619,8 @@ function renderFriends(){
   if(!FR)return;
   const S=frS,dot=c=>'<i style="background:'+(COLORS[c]||COLORS.bleu).v+'"></i>',P=x=>'<div class="panel">'+x+'</div>';
   let h=frMsg?'<p class="frMsg">'+esc(frMsg)+'</p>':'';
-  if(!S.on){$('frBody').innerHTML=h+P('<h3>Joue avec tes amis</h3><p class="hint">Connecte-toi avec Google pour avoir un code ami, inviter tes amis à une course et être prévenu quand c\'est ton tour.</p><button class="btn yel" id="frIn" style="width:100%;margin-top:12px">Se connecter avec Google</button>');return}
+  if(!S.on){$('frBody').innerHTML=h+P('<h3>Joue avec tes amis</h3><p class="hint">Connecte-toi avec Google pour avoir ton code ami, inviter tes amis à une course et être prévenu quand c\'est ton tour.</p><button class="btn yel" id="frIn" style="width:100%;margin-top:12px">Se connecter avec Google</button>')+
+    P('<h3>Pas de compte Google ?</h3><p class="hint" style="margin:0">Tape le code ami de l\'autre pilote pour rejoindre sa course.</p><form class="frAdd" id="frJoin"><input id="frJoinIn" maxlength="7" placeholder="CODE" autocomplete="off" aria-label="Code ami"><button class="btn yel">Rejoindre</button></form>');return}
   const inv=S.invites.filter(i=>i.etat==='attente'),req=S.friends.filter(f=>f.etat==='recue'),fr=S.friends.filter(f=>f.etat==='ami'),wait=S.friends.filter(f=>f.etat==='envoyee');
   if(inv.length)h+=P('<h3>Invitations</h3>'+inv.map(i=>'<div class="frRow"><div><b>'+esc(i.fromName||'Un ami')+' t\'invite à une course</b><small>'+esc([i.circuit,i.style==='solo'?'chacun son parcours':i.style?'coup par coup':''].filter(Boolean).join(' · '))+'</small></div><div class="frAct"><button class="btn yel" data-iok="'+esc(i.id)+'">Accepter</button><button class="btn ghost" data-ino="'+esc(i.id)+'">Refuser</button></div></div>').join(''));
   if(req.length)h+=P('<h3>Demandes d\'ami</h3>'+req.map(f=>'<div class="frRow">'+dot(f.col)+'<div><b>'+esc(f.name||'Pilote')+'</b><small>veut être ton ami</small></div><div class="frAct"><button class="btn yel" data-fok="'+esc(f.uid)+'">Accepter</button><button class="btn ghost" data-rm="'+esc(f.uid)+'">Refuser</button></div></div>').join(''));
@@ -1639,7 +1643,7 @@ function renderFriends(){
 function frAct(p,ok){frMsg='';p.then(m=>{if(m)frMsg=m;renderFriends()}).catch(e=>{frMsg=frErr(e);renderFriends()})}
 if(FR){
   $('frBack').onclick=()=>show('home');$('hFriends').onclick=()=>show('friends');
-  $('frBody').addEventListener('submit',e=>{e.preventDefault();const c=$('frCodeIn').value;frAct(FR.add(c,myName(),myCol()).then(r=>r.etat==='ami'?'Vous êtes amis avec '+r.name+' !':'Demande envoyée à '+r.name+'. Il la verra dans ses Amis.'))});
+  $('frBody').addEventListener('submit',e=>{e.preventDefault();if(e.target.id==='frJoin'){frAct(joinByCode($('frJoinIn').value));return}const c=$('frCodeIn').value;frAct(FR.add(c,myName(),myCol()).then(r=>r.etat==='ami'?'Vous êtes amis avec '+r.name+' !':'Demande envoyée à '+r.name+'. Il la verra dans ses Amis.'))});
   $('frBody').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset,S=frS;
     if(b.id==='frIn'){ACC.signIn().catch(er=>{frMsg=accErr(er);renderFriends()});return}
     if(b.id==='frShare'){const url=location.origin+location.pathname,text='Ajoute-moi en ami sur Course au crayon : dans le jeu, va dans Amis et tape mon code '+S.code+'.';(async()=>{try{if(navigator.share){await navigator.share({title:'Course au crayon',text,url});return}}catch(x){return}
@@ -2108,7 +2112,7 @@ window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.ho
 </script>
 
 <script>
-// Inviter un ami : liste d'amis (invitation dans le jeu), code de course pour ceux qui n'ont pas de compte ; installation sur l'écran d'accueil
+// Inviter un ami : un seul code par pilote (le code ami). Avec Google : liste d'amis et invitation dans le jeu ; sans Google : le code ami de l'autre mène à sa course
 (function(){
   const $=id=>document.getElementById(id);
   const css=document.createElement('style');css.textContent=`
@@ -2129,8 +2133,6 @@ window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.ho
   document.head.appendChild(css);
   const box=document.createElement('div');box.id='inv';box.hidden=true;box.setAttribute('role','dialog');box.setAttribute('aria-modal','true');box.setAttribute('aria-labelledby','invT');
   box.innerHTML='<div class="card"><h2 id="invT">Inviter un ami</h2><div id="invFr"></div><p class="msg" id="invMsg" hidden></p>'+
-    '<h3>Sans compte Google</h3><p>Donne ce code à l\'autre pilote : il le tape ci-dessous sur son téléphone.</p><p class="rcode" id="invCode"></p>'+
-    '<form id="invJoin"><input id="invIn" maxlength="8" placeholder="CODE" autocomplete="off" aria-label="Code d\'une course"><button class="btn yel">Rejoindre</button></form>'+
     '<button class="btn ghost w" id="invNew">🔄 Nouvelle course<small id="invNewS">repartir d\'une course toute neuve</small></button>'+
     '<button class="x" id="invX">Fermer</button></div>';
   document.body.appendChild(box);
@@ -2138,38 +2140,36 @@ window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.ho
   const say=t=>{const m=$('invMsg');m.textContent=t||'';m.hidden=!t};
   const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
   const COL=c=>{try{return colV(c)}catch(e){return'#888'}};
+  const codeForm=(id,lab,btn)=>'<form id="'+id+'"><input id="'+id+'In" maxlength="7" placeholder="CODE" autocomplete="off" aria-label="'+lab+'"><button class="btn yel">'+btn+'</button></form>';
   function friends(){const el=$('invFr');
     if(!window.FRIENDS){el.innerHTML='';return}
     const S=frState();
-    if(!S.on){el.innerHTML='<p>Connecte-toi avec Google pour inviter tes amis directement dans le jeu. Ils reçoivent la demande et n\'ont qu\'à accepter.</p><button class="btn yel w" id="invIn2">Se connecter avec Google</button>';return}
+    if(!S.on){el.innerHTML='<p>Connecte-toi avec Google pour avoir ton code ami et inviter tes amis directement dans le jeu.</p><button class="btn yel w" id="invIn2">Se connecter avec Google</button>'+
+      '<h3>Pas de compte Google ?</h3><p>Tape le code ami de l\'autre pilote pour rejoindre sa course.</p>'+codeForm('invJoin','Code ami','Rejoindre');return}
     const fr=S.friends.filter(f=>f.etat==='ami');
-    if(!fr.length){el.innerHTML='<p>Pas encore d\'ami. Ajoute l\'autre pilote avec son code ami, puis invite-le ici.</p><button class="btn ghost w" id="invAmis">👥 Ouvrir mes amis</button>';return}
-    el.innerHTML=fr.map(f=>{const sv=S.sent.find(x=>x.to===f.uid&&x.room===window.ROOM);
+    el.innerHTML=(fr.length?fr.map(f=>{const sv=S.sent.find(x=>x.to===f.uid&&x.room===window.ROOM);
       const st=sv?{attente:'invitation envoyée, en attente',acceptee:'dans cette course avec toi',refusee:'a refusé cette fois'}[sv.etat]||'':'';
       return'<div class="row"><span class="dot" style="background:'+COL(f.col)+'"></span><div><b>'+esc(f.name||'Pilote')+'</b>'+(st?'<small>'+esc(st)+'</small>':'')+'</div>'+
-        (sv&&sv.etat==='attente'?'':'<button class="btn '+(sv&&sv.etat==='acceptee'?'ghost':'yel')+'" data-inv="'+esc(f.uid)+'">'+(sv&&sv.etat==='acceptee'?'Nouvelle course':'Inviter')+'</button>')+'</div>'}).join('');
+        (sv&&sv.etat==='attente'?'':'<button class="btn '+(sv&&sv.etat==='acceptee'?'ghost':'yel')+'" data-inv="'+esc(f.uid)+'">'+(sv&&sv.etat==='acceptee'?'Nouvelle course':'Inviter')+'</button>')+'</div>'}).join('')
+      :'<p>Pas encore d\'ami. Échangez vos codes ami ci-dessous, puis invite-le ici.</p>')+
+      '<h3>Ton code ami</h3><p class="rcode">'+esc(S.code)+'</p><p>Sur son téléphone, l\'autre pilote le tape dans « Ajouter un ami ».</p>'+
+      '<h3>Ajouter un ami</h3>'+codeForm('invAdd','Code ami','Ajouter');
   }
-  const open=()=>{$('invCode').textContent=window.ROOM||'';armed=false;$('invNewS').textContent='repartir d\'une course toute neuve';say('');$('invIn').value='';friends();box.hidden=false;
-    const b=box.querySelector('[data-inv],#invIn2,#invAmis');(b||$('invIn')).focus()};
+  const open=()=>{armed=false;$('invNewS').textContent='repartir d\'une course toute neuve';say('');friends();box.hidden=false;
+    const b=box.querySelector('[data-inv],#invIn2,input');if(b)b.focus()};
   const close=()=>{box.hidden=true};
   window.openInvite=open;
   $('invX').onclick=close;box.addEventListener('click',e=>{if(e.target===box)close()});
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!box.hidden)close()});
   $('invFr').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
     if(b.id==='invIn2'){ACC.signIn().catch(()=>say('La connexion Google n\'a pas abouti.'));return}
-    if(b.id==='invAmis'){close();show('friends');return}
     const f=(frState().friends||[]).find(x=>x.uid===b.dataset.inv);if(!f)return;b.disabled=true;
     inviteFriend(f).then(same=>{if(same){say('Invitation envoyée à '+(f.name||'ton ami')+'. Il reçoit la demande dans le jeu et sur son téléphone.');friends()}})
       .catch(()=>{b.disabled=false;say('L\'invitation n\'est pas partie. Réessaie dans un instant.')})});
-  if(window.FRIENDS)window.FRIENDS.onChange(()=>{if(!box.hidden)setTimeout(friends,0)});
-  $('invJoin').addEventListener('submit',async e=>{e.preventDefault();const c=$('invIn').value.replace(/[^a-zA-Z0-9]/g,'');
-    if(c.length<4){say('Un code de course a 5 lettres ou chiffres.');return}
-    const tries=[...new Set([c.toUpperCase(),c.toLowerCase(),c])];
-    say('Recherche de la course…');
-    try{const fs=firebase.firestore();
-      for(const r of tries){if(r===window.ROOM){say('Tu es déjà dans cette course.');return}
-        const d=await fs.doc('salons/'+r+'/parties/courante').get();if(d.exists){goRoom(r,'join');return}}
-      say('Aucune course avec ce code. Vérifie les lettres.')}catch(er){say('Pas de connexion au jeu en ligne. Réessaie dans un instant.')}});
+  if(window.FRIENDS)window.FRIENDS.onChange(()=>{if(!box.hidden&&!box.contains(document.activeElement&&document.activeElement.tagName==='INPUT'?document.activeElement:null))setTimeout(friends,0)});
+  $('invFr').addEventListener('submit',e=>{e.preventDefault();const f=e.target,v=(f.querySelector('input')||{}).value||'';
+    if(f.id==='invJoin'){say('Recherche du pilote…');joinByCode(v).then(m=>say(m)).catch(er=>say(frErrMsg(er)));return}
+    if(f.id==='invAdd'){say('');window.FRIENDS.add(v,myName(),myCol()).then(r=>{say(r.etat==='ami'?'Vous êtes amis avec '+r.name+' ! Tu peux l\'inviter ci-dessus.':'Demande envoyée à '+r.name+'. Dès qu\'il accepte, il apparaît ici.');friends()}).catch(er=>say(frErrMsg(er)))}});
   $('invNew').onclick=()=>{
     if(!armed){armed=true;$('invNewS').textContent='la course actuelle sera laissée de côté · touche encore pour confirmer';return}
     goRoom(window.newRoomCode?window.newRoomCode():Math.random().toString(36).slice(2,8),'')};

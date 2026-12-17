@@ -28,7 +28,8 @@
     unsub.forEach(f=>{try{f()}catch(e){}});unsub=[];user=u;
     state={on:!!u,code:u?codeOf(u.uid):'',friends:[],invites:[],sent:[]};emit();
     if(!u)return;
-    doc('joueurs/'+u.uid).set({code:state.code},{merge:true}).catch(()=>{});
+    // le code ami sert aussi à rejoindre la course en cours de ce pilote (pour ceux qui n'ont pas de compte Google)
+    doc('joueurs/'+u.uid).set({code:state.code,room:window.ROOM||''},{merge:true}).catch(()=>{});
     const base='joueurs/'+u.uid+'/',err=()=>{};
     unsub.push(col(base+'amis').onSnapshot(q=>set('friends',rows(q).map(r=>Object.assign(r,{uid:r.id})).sort((a,b)=>(a.name||'').localeCompare(b.name||''))),err));
     unsub.push(col(base+'invitations').orderBy('at','desc').limit(20).onSnapshot(q=>set('invites',rows(q)),err));
@@ -68,6 +69,10 @@
     state:()=>state,
     link:()=>state.code?SITE+'?ami='+state.code:'',
     normCode,
+    // trouver un pilote par son code ami (aussi sans compte Google) : son prénom et sa course en cours
+    async who(code){const c=normCode(code);if(c.length!==6)throw{code:'bad-code'};
+      const q=await col('joueurs').where('code','==',c).limit(1).get();if(q.empty)throw{code:'unknown'};
+      const d=q.docs[0],p=d.data().profile||{};return{uid:d.id,name:d.data().name||p.name||'ton ami',room:d.data().room||''}},
     // ajouter un ami avec son code (s'il m'avait déjà demandé, on devient amis tout de suite)
     async add(code,myName,myCol){
       const u=need(),c=normCode(code);if(c.length!==6)throw{code:'bad-code'};
