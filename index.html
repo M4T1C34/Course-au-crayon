@@ -12,14 +12,14 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
 <style>:root{padding:env(safe-area-inset-top) 0 0 0}img{max-width:100%}</style>
-<script src="firebase-config.js?v=20261217c"></script>
+<script src="firebase-config.js?v=20261218a"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="qrcode.js"></script>
-<script src="db-adapter.js?v=20261217c"></script>
-<script src="account.js?v=20261217c"></script>
-<script src="amis.js?v=20261217c"></script>
+<script src="db-adapter.js?v=20261218a"></script>
+<script src="account.js?v=20261218a"></script>
+<script src="amis.js?v=20261218a"></script>
 </head>
 <body>
 <title>Course au crayon</title>
@@ -295,6 +295,8 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--acc)}
 .new{stroke-dasharray:1;animation:draw .6s ease-out}
 @keyframes pop{from{transform:scale(.8);opacity:0}to{transform:none;opacity:1}}
 .box{animation:pop .25s ease-out}
+.mailAcc{margin-top:14px;text-align:left}.mailAcc summary{cursor:pointer;color:var(--tx2);font-weight:700;padding:6px 0}
+.mailF{display:grid;gap:10px;margin-top:8px}.mailF input{width:100%;font:inherit;font-size:16px;padding:12px 14px;border-radius:12px;border:1px solid var(--ln);background:var(--bg);color:var(--tx)}.mailF .chips{display:grid!important;grid-template-columns:1fr 1fr;gap:8px}.mailF .chip{font-size:14px;padding:10px 8px;width:100%;text-align:center;justify-content:center}.mailF .link{justify-self:start}.mailF .mailMsg{margin:0;min-height:1em}
 .pX{position:absolute;top:10px;right:10px;width:40px;height:40px;border-radius:50%;border:1px solid var(--ln);background:transparent;color:var(--tx);font-size:20px;line-height:1;cursor:pointer}
 .bugNote{position:fixed;left:50%;transform:translateX(-50%);top:max(10px,env(safe-area-inset-top,0px));z-index:99;width:min(460px,calc(100% - 24px));background:#3a1d1d;color:#ffd9d9;border:1px solid #a33;border-radius:12px;padding:10px 14px;font-size:13px;line-height:1.35}
 @media(prefers-reduced-motion:reduce){.new,.box{animation:none}.menu button:hover{transform:none}}
@@ -853,8 +855,34 @@ function myProfile(){return accUser?Object.values(allProfiles()).find(p=>p.uid==
 const ACC_DENIED='Connecté, mais la sauvegarde en ligne est refusée pour le moment : il faut mettre à jour les règles Firebase.';
 function accPush(p,now){if(!ACC||!accUser||!p||p.uid!==accUser.uid)return;clearTimeout(accSaveT);
   accSaveT=setTimeout(()=>ACC.save(p).then(()=>{if(accMsg===ACC_DENIED){accMsg='';if(screen==='pilots')renderPilots()}},()=>{accMsg=ACC_DENIED;if(screen==='pilots')renderPilots()}),now?0:800)}
+let mailMode='new',mailOpen=false,mailEmail='',mailName='';
+function mailForm(){if(!ACC||!ACC.signUpEmail)return'';const nw=mailMode==='new';
+  return'<details class="mailAcc"'+(mailOpen?' open':'')+'><summary>Pas de Google ? Avec ton e-mail</summary><form class="mailF" novalidate>'+
+    '<div class="chips"><button type="button" class="chip" data-mm="new" aria-pressed="'+nw+'">Créer un compte</button><button type="button" class="chip" data-mm="old" aria-pressed="'+!nw+'">J\'ai déjà un compte</button></div>'+
+    (nw?'<input name="n" maxlength="16" placeholder="Ton prénom" autocomplete="given-name" value="'+esc(mailName)+'">':'')+
+    '<input name="e" type="email" placeholder="Ton e-mail" autocomplete="email" value="'+esc(mailEmail)+'">'+
+    '<input name="p" type="password" placeholder="Mot de passe'+(nw?' (6 caractères minimum)':'')+'" autocomplete="'+(nw?'new-password':'current-password')+'">'+
+    '<button class="btn yel">'+(nw?'Créer mon compte':'Se connecter')+'</button>'+
+    (nw?'':'<button type="button" class="link" data-mforgot>Mot de passe oublié ?</button>')+'<p class="hint mailMsg" aria-live="polite"></p></form></details>'}
+document.addEventListener('toggle',e=>{if(e.target.classList&&e.target.classList.contains('mailAcc'))mailOpen=e.target.open},true);
+document.addEventListener('input',e=>{const f=e.target.form;if(!f||!f.classList.contains('mailF'))return;if(e.target.name==='e')mailEmail=e.target.value;if(e.target.name==='n')mailName=e.target.value});
+document.addEventListener('click',e=>{const f=e.target.closest('.mailF');if(!f)return;const b=e.target.closest('button');if(!b)return;const say=t=>{f.querySelector('.mailMsg').textContent=t};
+  if(b.dataset.mm){mailMode=b.dataset.mm;mailOpen=true;if(screen==='friends')renderFriends();else renderPilots();return}
+  if(b.dataset.mforgot!==undefined){const em=f.e.value.trim();if(!em){say('Écris d\'abord ton e-mail au-dessus.');return}
+    ACC.resetPassword(em).then(()=>say('C\'est envoyé : regarde tes e-mails (et les indésirables) pour choisir un nouveau mot de passe.'),er=>say(accErr(er)))}});
+document.addEventListener('submit',e=>{const f=e.target;if(!f.classList||!f.classList.contains('mailF'))return;e.preventDefault();e.stopPropagation();
+  const say=t=>{f.querySelector('.mailMsg').textContent=t},em=f.e.value.trim(),pw=f.p.value,nm=f.n?f.n.value.trim():'';
+  if(mailMode==='new'&&!nm){say('Écris ton prénom : c\'est lui que tes amis verront.');return}
+  if(!em){say('Écris ton e-mail.');return}if(pw.length<6){say('Mot de passe trop court : 6 caractères minimum.');return}
+  const bt=f.querySelector('.btn');bt.disabled=true;say('Un instant…');
+  (mailMode==='new'?ACC.signUpEmail(em,pw,nm):ACC.signInEmail(em,pw)).then(()=>{mailOpen=false;say('')},er=>{bt.disabled=false;say(accErr(er))})},true);
 function accErr(e){const c=e&&e.code||'';return c==='auth/popup-closed-by-user'||c==='auth/cancelled-popup-request'?'':
-  c==='auth/operation-not-allowed'?'La connexion Google n\'est pas encore activée dans Firebase.':
+  c==='auth/operation-not-allowed'?'Ce mode de connexion n\'est pas encore activé dans Firebase.':
+  c==='auth/email-already-in-use'||c==='auth/credential-already-in-use'?'Cette adresse a déjà un compte : choisis « J\'ai déjà un compte ».':
+  c==='auth/wrong-password'||c==='auth/invalid-credential'||c==='auth/invalid-login-credentials'||c==='auth/user-not-found'?'E-mail ou mot de passe incorrect.':
+  c==='auth/weak-password'?'Mot de passe trop court : 6 caractères minimum.':
+  c==='auth/invalid-email'||c==='auth/missing-email'?'Cette adresse e-mail n\'est pas valide.':
+  c==='auth/too-many-requests'?'Trop d\'essais : attends quelques minutes.':
   c==='auth/unauthorized-domain'?'Ce site n\'est pas encore autorisé dans Firebase (domaines autorisés).':
   c==='auth/network-request-failed'?'Pas de connexion internet.':'La connexion a échoué'+(c?' ('+c+')':'')+'.'}
 const unionOwned=(a,b)=>{const o={};for(const k of['col','car','deco'])o[k]=[...new Set([].concat(a&&a[k]||[],b&&b[k]||[]))];return o};
@@ -1690,8 +1718,8 @@ function garageHTML(p,ini){
 function acctHTML(){
   if(!ACC)return'';
   const m=myProfile(),msg=accMsg?'<p class="hint">'+esc(accMsg)+'</p>':'';
-  if(!accUser)return'<div class="acct"><p><b>Garde ton pilote partout.</b> Connecte-toi avec Google : tes statistiques, tes crédits et ton garage sont sauvegardés en ligne, même si tu changes de téléphone ou effaces les données du navigateur. L\'autre pilote pourra aussi voir tes stats.</p><button class="btn yel" id="accIn">Se connecter avec Google</button>'+msg+'</div>';
-  return'<div class="acct"><p>Connecté avec Google'+(accUser.email?' ('+esc(accUser.email)+')':'')+(m?'. Ton pilote : <b>'+esc(m.name)+'</b>, sauvegardé en ligne.':'.')+'</p><button class="link" id="accOut">Se déconnecter</button>'+msg+'</div>';
+  if(!accUser)return'<div class="acct"><p><b>Garde ton pilote partout.</b> Crée ton compte (avec Google ou ton e-mail) : tes statistiques, tes crédits et ton garage sont sauvegardés en ligne, même si tu changes de téléphone ou effaces les données du navigateur. L\'autre pilote pourra aussi voir tes stats.</p><button class="btn yel" id="accIn">Se connecter avec Google</button>'+msg+mailForm()+'</div>';
+  return'<div class="acct"><p>Connecté'+(ACC.provider&&ACC.provider()==='google'?' avec Google':'')+(accUser.email?' ('+esc(accUser.email)+')':'')+(m?'. Ton pilote : <b>'+esc(m.name)+'</b>, sauvegardé en ligne.':'.')+'</p><button class="link" id="accOut">Se déconnecter</button>'+msg+'</div>';
 }
 $('plAcct').addEventListener('click',e=>{
   if(e.target.closest('#accIn')){accMsg='';ACC.signIn().catch(er=>{accMsg=accErr(er);renderPilots()});return}
@@ -1722,7 +1750,7 @@ function pendInv(){try{return JSON.parse(store.get('cac-invite')||'null')}catch(
 function myName(){const m=myProfile(),u=accUser||(ACC&&ACC.user());return m?m.name:(u&&String(u.name||'').trim().split(/\s+/)[0].slice(0,16))||getProfile(store.get('cac-me'))?.name||'Pilote'}
 function myCol(){const m=myProfile();return m?m.look.col:'rouge'}
 function frCount(){return frS.invites.filter(i=>i.etat==='attente').length+frS.friends.filter(f=>f.etat==='recue').length}
-const frErr=e=>({'no-account':'Connecte-toi d\'abord avec Google.','bad-code':'Un code ami a 6 lettres ou chiffres.','self':'C\'est ton propre code !','unknown':'Aucun pilote avec ce code. Vérifie les lettres.',
+const frErr=e=>({'no-account':'Connecte-toi d\'abord (Google ou e-mail).','bad-code':'Un code ami a 6 lettres ou chiffres.','self':'C\'est ton propre code !','unknown':'Aucun pilote avec ce code. Vérifie les lettres.',
   'denied':'Les notifications sont bloquées pour ce site : autorise-les dans les réglages du navigateur.','ios-install':'Sur iPhone : touche Partager puis « Sur l\'écran d\'accueil », ouvre le jeu depuis l\'icône, puis reviens ici.',
   'unsupported':'Ce navigateur ne sait pas recevoir de notifications.','old':'Le jeu vient d\'être mis à jour : recharge la page.','slow':'Le jeu en ligne ne répond pas. Vérifie ta connexion et réessaie.','no-room':'Ce pilote n\'a pas encore de course en ligne. Demande-lui d\'en lancer une.'})[e&&e.code]||'Ça n\'a pas marché, réessaie dans un instant.';
 // changer de salon : la course est gardée sur l'appareil, l'adresse du jeu reste toujours la même
@@ -1768,8 +1796,8 @@ function renderFriends(){
   if(!FR)return;
   const S=frS,dot=c=>'<i style="background:'+(COLORS[c]||COLORS.bleu).v+'"></i>',P=x=>'<div class="panel">'+x+'</div>';
   let h=frMsg?'<p class="frMsg">'+esc(frMsg)+'</p>':'';
-  if(!S.on){$('frBody').innerHTML=h+P('<h3>Défie tes amis</h3><p class="hint">Connecte-toi avec Google pour avoir ton code, défier tes amis et être prévenu quand c\'est ton tour.</p><button class="btn yel" id="frIn" style="width:100%;margin-top:12px">Se connecter avec Google</button>')+
-    P('<h3>Pas de compte Google ?</h3><p class="hint" style="margin:0">Tape le code de l\'autre pilote pour rejoindre sa course.</p><form class="frAdd" id="frJoin"><input id="frJoinIn" maxlength="7" placeholder="CODE" autocomplete="off" aria-label="Code de ton ami"><button class="btn yel">Rejoindre</button></form>');return}
+  if(!S.on){$('frBody').innerHTML=h+P('<h3>Défie tes amis</h3><p class="hint">Crée ton compte pour avoir ton code, défier tes amis et être prévenu quand c\'est ton tour.</p><button class="btn yel" id="frIn" style="width:100%;margin-top:12px">Se connecter avec Google</button>'+mailForm())+
+    P('<h3>Sans compte</h3><p class="hint" style="margin:0">Tape le code de l\'autre pilote pour rejoindre sa course.</p><form class="frAdd" id="frJoin"><input id="frJoinIn" maxlength="7" placeholder="CODE" autocomplete="off" aria-label="Code de ton ami"><button class="btn yel">Rejoindre</button></form>');return}
   const inv=S.invites.filter(i=>i.etat==='attente'),req=S.friends.filter(f=>f.etat==='recue'),fr=S.friends.filter(f=>f.etat==='ami'),wait=S.friends.filter(f=>f.etat==='envoyee');
   if(inv.length)h+=P('<h3>Défis reçus</h3>'+inv.map(i=>'<div class="frRow"><div><b>'+esc(i.fromName||'Un ami')+' te défie</b><small>'+esc([STYLE_N[i.style],i.circuit].filter(Boolean).join(' · '))+'</small></div><div class="frAct"><button class="btn yel" data-iok="'+esc(i.id)+'">Accepter</button><button class="btn ghost" data-ino="'+esc(i.id)+'">Refuser</button></div></div>').join(''));
   h+=P('<h3>Ton code</h3><div class="frCodeRow"><p class="frCode">'+esc(S.code)+'</p><button class="btn ghost" id="frShare">Partager</button></div><p class="hint" style="margin:0">Le seul code à donner. Ton ami le tape dans «&nbsp;Ajouter un ami&nbsp;».</p>');
@@ -1792,7 +1820,7 @@ function renderFriends(){
 function frAct(p,ok){frMsg='';p.then(m=>{if(m)frMsg=m;renderFriends()}).catch(e=>{frMsg=frErr(e);renderFriends()})}
 if(FR){
   $('frBack').onclick=()=>show('home');$('hFriends').onclick=()=>show('friends');
-  $('frBody').addEventListener('submit',e=>{e.preventDefault();if(e.target.id==='frJoin'){frAct(joinByCode($('frJoinIn').value));return}const c=$('frCodeIn').value;frAct(FR.add(c,myName(),myCol()).then(r=>r.etat==='ami'?'Vous êtes amis avec '+r.name+' !':'Demande envoyée à '+r.name+'. Il la verra dans ses Amis.'))});
+  $('frBody').addEventListener('submit',e=>{e.preventDefault();if(e.target.id==='frJoin'){frAct(joinByCode($('frJoinIn').value));return}const c=$('frCodeIn').value;frAct(FR.add(c,myName(),myCol()).then(r=>r.etat==='ami'?'Vous êtes amis avec '+r.name+' !':'Demande envoyée à '+r.name+'. Ta demande apparaît dans ses Amis.'))});
   $('frBody').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset,S=frS;
     if(b.id==='frIn'){ACC.signIn().catch(er=>{frMsg=accErr(er);renderFriends()});return}
     if(b.id==='frShare'){const url=location.origin+location.pathname,text='Ajoute-moi en ami sur Course au crayon : dans le jeu, va dans Amis et tape mon code '+S.code+'.';(async()=>{try{if(navigator.share){await navigator.share({title:'Course au crayon',text,url});return}}catch(x){return}
