@@ -12,14 +12,14 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
 <style>:root{padding:env(safe-area-inset-top) 0 0 0}img{max-width:100%}</style>
-<script src="firebase-config.js"></script>
+<script src="firebase-config.js?v=20261217b"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="qrcode.js"></script>
-<script src="db-adapter.js"></script>
-<script src="account.js"></script>
-<script src="amis.js"></script>
+<script src="db-adapter.js?v=20261217b"></script>
+<script src="account.js?v=20261217b"></script>
+<script src="amis.js?v=20261217b"></script>
 </head>
 <body>
 <title>Course au crayon</title>
@@ -1703,7 +1703,7 @@ function myCol(){const m=myProfile();return m?m.look.col:'rouge'}
 function frCount(){return frS.invites.filter(i=>i.etat==='attente').length+frS.friends.filter(f=>f.etat==='recue').length}
 const frErr=e=>({'no-account':'Connecte-toi d\'abord avec Google.','bad-code':'Un code ami a 6 lettres ou chiffres.','self':'C\'est ton propre code !','unknown':'Aucun pilote avec ce code. Vérifie les lettres.',
   'denied':'Les notifications sont bloquées pour ce site : autorise-les dans les réglages du navigateur.','ios-install':'Sur iPhone : touche Partager puis « Sur l\'écran d\'accueil », ouvre le jeu depuis l\'icône, puis reviens ici.',
-  'unsupported':'Ce navigateur ne sait pas recevoir de notifications.','no-room':'Ce pilote n\'a pas encore de course en ligne. Demande-lui d\'en lancer une.'})[e&&e.code]||'Ça n\'a pas marché, réessaie dans un instant.';
+  'unsupported':'Ce navigateur ne sait pas recevoir de notifications.','old':'Le jeu vient d\'être mis à jour : recharge la page.','slow':'Le jeu en ligne ne répond pas. Vérifie ta connexion et réessaie.','no-room':'Ce pilote n\'a pas encore de course en ligne. Demande-lui d\'en lancer une.'})[e&&e.code]||'Ça n\'a pas marché, réessaie dans un instant.';
 // changer de salon : la course est gardée sur l'appareil, l'adresse du jeu reste toujours la même
 function goRoom(room,open){store.set('cac-room',room);store.set('cac-seat','');store.set('cac-open',open);try{history.replaceState(null,'',location.pathname)}catch(e){}location.reload()}
 const newRoomCode=()=>window.newRoomCode?window.newRoomCode():Math.random().toString(36).slice(2,8);
@@ -1718,7 +1718,7 @@ function inviteFriend(f){const s=online.state,os=openSeat(s),nm=f.name||'ton ami
 function frState(){return frS}
 function frErrMsg(e){return frErr(e)}
 // sans compte Google : le code ami d'un pilote mène à sa course en cours
-function joinByCode(code){return FR.who(code).then(p=>{if(!p.room)throw{code:'no-room'};if(p.room===window.ROOM)return'Tu es déjà dans la course de '+p.name+'.';goRoom(p.room,'join');return''})}
+function joinByCode(code){if(!FR||!FR.who)return Promise.reject({code:'old'});return Promise.race([FR.who(code),new Promise((_,no)=>setTimeout(()=>no({code:'slow'}),10000))]).then(p=>{if(!p.room)throw{code:'no-room'};if(p.room===window.ROOM)return'Tu es déjà dans la course de '+p.name+'.';goRoom(p.room,'join');return''})}
 function colV(c){return(COLORS[c]||COLORS.bleu).v}
 const askSkip=new Set();let askCur=null;
 function askNext(){if(!FR)return;const i=frS.invites.find(x=>x.etat==='attente'&&Date.now()-(x.at||0)<2*864e5&&!askSkip.has(x.id));
