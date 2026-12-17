@@ -179,7 +179,7 @@ input{font:16px Nunito,sans-serif;padding:8px 10px;border:1px solid var(--ln);bo
 
 /* podium et règles */
 .over{position:fixed;inset:0;z-index:20;background:rgba(8,9,12,.82);display:grid;place-items:center;padding:20px max(16px,env(safe-area-inset-left,0px))}
-.box{background:var(--pan);border:1px solid var(--ln);border-radius:18px;max-width:520px;width:100%;padding:24px;max-height:90svh;overflow-y:auto;text-align:center}
+.box{background:var(--pan);border:1px solid var(--ln);border-radius:18px;max-width:520px;width:100%;padding:24px;max-height:90vh;max-height:90svh;position:relative;overflow-y:auto;text-align:center}
 .box h2{font:400 clamp(34px,7vw,48px)/1 "Racing Sans One",sans-serif;margin:8px 0}
 .box p{color:var(--tx2)}
 .box .acts{margin-top:18px}
@@ -292,6 +292,8 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--acc)}
 .new{stroke-dasharray:1;animation:draw .6s ease-out}
 @keyframes pop{from{transform:scale(.8);opacity:0}to{transform:none;opacity:1}}
 .box{animation:pop .25s ease-out}
+.pX{position:absolute;top:10px;right:10px;width:40px;height:40px;border-radius:50%;border:1px solid var(--ln);background:transparent;color:var(--tx);font-size:20px;line-height:1;cursor:pointer}
+.bugNote{position:fixed;left:50%;transform:translateX(-50%);top:max(10px,env(safe-area-inset-top,0px));z-index:99;width:min(460px,calc(100% - 24px));background:#3a1d1d;color:#ffd9d9;border:1px solid #a33;border-radius:12px;padding:10px 14px;font-size:13px;line-height:1.35}
 @media(prefers-reduced-motion:reduce){.new,.box{animation:none}.menu button:hover{transform:none}}
 @media(max-width:600px){.play{grid-template-columns:1fr;justify-items:center}.acts{width:100%}.hud .tool span,.hud .back span,#gRules{display:none}.tool{min-width:40px;padding:0 8px}.hud{gap:8px}.hudMid b{font-size:18px}}
 </style>
@@ -411,6 +413,7 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--acc)}
 
 <div class="over" id="podium" hidden>
   <div class="box">
+    <button class="pX" id="pX" aria-label="Fermer">✕</button>
     <svg class="trophy" viewBox="0 0 120 120" aria-hidden="true"><path d="M34 18h52v22c0 20-12 34-26 34S34 60 34 40Z" fill="#ffd23f"/><path d="M60 74c14 0 26-14 26-34V18H72v22c0 18-6 30-12 34Z" fill="#e0b21f"/><path d="M34 26H18c0 18 8 26 18 28M86 26h16c0 18-8 26-18 28" fill="none" stroke="#ffd23f" stroke-width="6"/><rect x="54" y="72" width="12" height="18" fill="#e0b21f"/><rect x="38" y="90" width="44" height="12" rx="3" fill="#8a6a10"/><rect x="32" y="100" width="56" height="10" rx="3" fill="#5e4708"/><path id="pStar" d="M60 28l4 8 9 1-7 6 2 9-8-5-8 5 2-9-7-6 9-1Z" fill="#fff" opacity=".7"/><text id="pCupN" x="60" y="56" text-anchor="middle" font-family="Racing Sans One,sans-serif" font-size="30" fill="#5e4708"></text></svg>
     <h2 id="pTitle"></h2>
     <p id="pText"></p>
@@ -715,6 +718,9 @@ function normalize(s){
 // ---------- état ----------
 let mode='online',view='pen',db=null,docRef=null,online={state:null,exists:false,loaded:false,err:'',readOnly:false};
 let local=null,seat=null,sel=null,confirmNew=false,resolvedKey='',zoom=window.innerWidth<700;
+function bugNote(e){try{console.error(e);let n=document.getElementById('bugNote');if(!n){n=document.createElement('div');n.id='bugNote';n.className='bugNote';n.onclick=()=>n.remove();document.body.appendChild(n)}
+  n.textContent='Petit bug : '+String(e&&(e.message||e)).slice(0,160)+(e&&e.stack?' ('+String(e.stack).split('\n').slice(1,2).join('').trim().slice(-60)+')':'')+'. Fais une capture pour Claude. Touche pour fermer.';clearTimeout(bugNote.t);bugNote.t=setTimeout(()=>n.remove(),15000)}catch(x){}}
+window.addEventListener('error',e=>{if(!e.filename||e.filename.split('#')[0].split('?')[0]===location.href.split('#')[0].split('?')[0])bugNote(e.error||e.message)});
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
 seat=store.get('cac-seat');seat=seat===null||seat===''?null:+seat;
 if(store.get('cac-view')==='car')view='car';
@@ -1961,11 +1967,11 @@ function render(){
   $('handoff').hidden=!ho;
   if(ho){$('hoTitle').textContent='Au tour de '+names[1];$('hoText').textContent=names[0]+' a fini son parcours. Son nombre de coups reste secret jusqu\'à l\'arrivée. Passe le téléphone à '+names[1]+' !';$('hoGo').textContent='C\'est moi, '+names[1]+' : je pars !'}
   // podium
-  if(st.over&&!archived){recordRace(st);if(!TR)archiveRace(st)}
+  if(st.over&&!archived){try{recordRace(st)}catch(e){bugNote(e)}try{if(!TR)archiveRace(st)}catch(e){bugNote(e)}}
   const pk=st.result+st.round;
   if(st.over&&!archived&&screen==='game'&&!replaying&&!autoRp.has(pk)&&!seenList().includes(overKey(st))){autoRp.add(pk);pendRp=pk;
     setTimeout(()=>{if(pendRp!==pk)return;pendRp='';const s2=cur();if(screen==='game'&&s2.over&&s2.result+s2.round===pk)startReplay(true);else render()},1100)}
-  const showP=st.over&&podiumClosed!==pk&&!replaying&&pendRp!==pk;
+  const showP=st.over&&podiumClosed!==pk&&!(podiumClosed!=='replay'&&closedList().includes(overKey(st)))&&!replaying&&pendRp!==pk;
   const wasHidden=$('podium').hidden;$('podium').hidden=!showP;if(showP)markSeen(st);
   if(showP){if(wasHidden)sfx('win');
     {const w0=winnerOf(st),T=st.tally||{},n=w0>=0?T[tallyKey(st.players[w0].name)]||0:0,a=T[tallyKey(st.players[0].name)]||0,b=T[tallyKey(st.players[1].name)]||0;
@@ -2021,12 +2027,19 @@ $('changeSeat').onclick=()=>{seat=null;sel=null;store.set('cac-seat','');store.s
 $('nextStage').onclick=()=>{const st=cur();if(!st.over||!st.gp||st.gp.idx>=st.gp.stages.length-1)return;
   const gp=clone(st.gp);gp.idx++;const ns=newGame(gp.stages[gp.idx],st.players.map(p=>p.name),gp.theme,gp,{style:st.style,ghost:!!st.ghost,looks:[0,1].map(i=>{const l=lookOf(st,i);return{col:l.col,car:l.car,deco:l.deco}})});ns.n=(st.n||0)+1;ns.tally=Object.assign({},st.tally);
   ns.msg=(gp.name||'Grand Prix')+', étape '+(gp.idx+1)+' : '+CIRCUITS[ns.circuit].name+'.';handoff='';if(mode==='local')saveLocal(ns);else writeAll(ns)};
-$('pClose').onclick=()=>{const st=cur();podiumClosed=st.result+st.round;render()};
-$('pReplay').onclick=()=>{const st=cur();podiumClosed=st.result+st.round;startReplay(true)};
+// fermer le podium marche toujours, même si la suite plante
+function closedList(){try{return JSON.parse(store.get('cac-pclosed')||'[]')||[]}catch(e){return[]}}
+function closePodium(keep){const st=cur();$('podium').hidden=true;podiumClosed=st.result+st.round;
+  if(!keep){const a=closedList(),k=overKey(st);if(!a.includes(k)){a.push(k);store.set('cac-pclosed',JSON.stringify(a.slice(-50)))}}return st}
+function safe(f){try{f()}catch(e){bugNote(e)}}
+$('pClose').onclick=()=>{closePodium();safe(render)};
+$('pX').onclick=()=>{closePodium();safe(render)};
+$('podium').addEventListener('click',e=>{if(e.target.id==='podium'){closePodium();safe(render)}});
+$('pReplay').onclick=()=>{closePodium(true);safe(()=>startReplay(true))};
 function trialAgain(st){startTrial(st.trial.k,st.circuit,st.players[0].name,lookOf(st,0))}
 $('eNew').onclick=()=>{const st=cur();if(st.trial&&!archived){trialAgain(st);return}setupMode=mode;show('setup')};
 $('eMenu').onclick=()=>{if(archived){plTab='races';show('pilots')}else show('home')};
-$('pNew').onclick=()=>{const st=cur();podiumClosed=st.result+st.round;if(st.trial&&!archived){trialAgain(st);return}setupMode=mode;show('setup')};
+$('pNew').onclick=()=>{const st=closePodium();safe(()=>{if(st.trial&&!archived){trialAgain(st);return}setupMode=mode;show('setup')})};
 $('gNew').onclick=()=>{const st=cur();podiumClosed=st.result+st.round;setupMode=st.trial?st.trial.k:mode;show('setup')};
 $('gMenu').onclick=()=>show('home');
 $('hOnline').onclick=()=>openMode('online');
@@ -2139,7 +2152,7 @@ function anaPlay(on){
   ana.raf=requestAnimationFrame(step);anaUI(st);
 }
 // fin du replay : on revient au podium si on venait de là, sinon on reste sur l'arrivée
-function anaDone(){const back=ana.podium;engStop();ana.play=false;ana.t=null;ana.podium=false;replaying=false;if(back)podiumClosed='';render()}
+function anaDone(){const back=ana.podium;engStop();ana.play=false;ana.t=null;ana.podium=false;replaying=false;if(back)podiumClosed='replay';render()}
 function anaSeek(t){
   const st=cur(),M=anaMax(st);
   if(ana.play){cancelAnimationFrame(ana.raf);engStop();ana.play=false}
