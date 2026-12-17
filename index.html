@@ -68,6 +68,10 @@ button{font:inherit;color:inherit}
 .panel h3{margin:0 0 6px}.frMsg{color:var(--acc);font-weight:700;margin:0}
 .nb{background:#ff4d5e;color:#fff;border-radius:999px;padding:2px 9px;font:800 13px Nunito,sans-serif;margin-left:8px}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:max(16px,env(safe-area-inset-bottom,0px));z-index:95;width:min(460px,calc(100% - 32px));background:var(--pan);color:var(--tx);border:2px solid var(--acc);border-radius:16px;padding:12px 14px;display:flex;gap:10px;align-items:center;box-shadow:0 14px 40px rgba(0,0,0,.5)}
+.homeInv{background:var(--pan);border:2px solid var(--acc);border-radius:16px;padding:14px 16px;margin:0 0 14px;display:flex;flex-direction:column;gap:6px;position:relative;z-index:1}
+.homeInv[hidden]{display:none}.homeInv .k{color:var(--acc);font-weight:800;font-size:12px;letter-spacing:.1em;text-transform:uppercase}.homeInv b{font-size:19px}.homeInv small{color:var(--tx2);font-weight:700;font-size:14px}
+.homeInv .acts{display:flex;gap:10px;margin-top:6px}.homeInv .acts .btn{flex:1}
+.frCodeRow{display:flex;align-items:center;justify-content:space-between;gap:12px}.frCodeRow .frCode{margin:6px 0}
 .ask{position:fixed;inset:0;z-index:96;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px}
 .ask[hidden]{display:none}.ask .card{background:var(--pan);color:var(--tx);border:2px solid var(--acc);border-radius:20px;padding:22px 18px 14px;width:100%;max-width:380px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.5)}
 .ask .askK{margin:0 0 6px;color:var(--acc);font-weight:800;text-transform:uppercase;letter-spacing:.08em;font-size:13px}.ask h2{margin:0 0 10px;font:400 26px/1.15 "Racing Sans One",sans-serif}
@@ -298,10 +302,10 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--acc)}
   <div class="homeIn pad-x">
     <h1 class="logo"><span>Course</span><em>au crayon</em></h1>
     <p class="tag">Le jeu de course sur papier quadrillé, comme à la maison. Coup par coup ou chacun son parcours, sur un seul écran ou chacun sur son téléphone.</p>
+    <div class="homeInv" id="hInv" hidden role="region" aria-label="Défi reçu"></div>
     <nav class="menu" id="hMain">
       <button id="hPlay" class="big">Jouer <small id="hPlayS"></small></button>
-      <button id="hFriends" hidden>Amis <small id="hFriendsS">invite tes amis à jouer</small></button>
-      <button id="hShare" hidden>👥 Inviter un ami <small id="hShareS">depuis ta liste d'amis</small></button>
+      <button id="hFriends" hidden>Amis <small id="hFriendsS">défie tes amis</small></button>
       <button id="hPilots">Pilotes et garage <small id="hPilotsS">stats, crédits, voitures</small></button>
       <button id="hSet">Réglages <small>sons, taille des ronds</small></button>
     </nav>
@@ -380,7 +384,7 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--acc)}
           <div class="row" id="seatBtns"></div>
         </div>
         <div class="endActs" id="endActs" hidden><button class="btn" id="eNew">Nouvelle course</button><button class="btn ghost" id="eMenu">Menu</button></div>
-        <button class="btn invite" id="gShare" hidden>👥 Inviter un ami <small id="gShareS">depuis ta liste d'amis</small></button>
+        <button class="btn invite" id="gShare" hidden>👥 Défier un ami <small id="gShareS">depuis tes amis</small></button>
         <div class="play" id="play" hidden>
           <div class="pad" id="pad"></div>
           <div class="acts">
@@ -1402,6 +1406,7 @@ function show(name){
   if(name==='setup')renderSetup();
   if(name==='pilots')renderPilots();
   render();try{window.scrollTo(0,0)}catch(e){}
+  try{askNext()}catch(e){}
 }
 function openSeat(st){if(!st||!st.join||st.over)return -1;const j=[0,1].find(k=>st.join[k]);return j===undefined?-1:j}
 function inProgress(st){return st&&!st.over&&st.round>0}
@@ -1722,33 +1727,48 @@ function joinByCode(code){if(!FR||!FR.who)return Promise.reject({code:'old'});re
 function colV(c){return(COLORS[c]||COLORS.bleu).v}
 const askSkip=new Set();let askCur=null;
 function askNext(){if(!FR)return;const i=frS.invites.find(x=>x.etat==='attente'&&Date.now()-(x.at||0)<2*864e5&&!askSkip.has(x.id));
-  if(!i){$('ask').hidden=true;askCur=null;return}
+  const hv=$('hInv');
+  if(!i){$('ask').hidden=true;hv.hidden=true;hv.dataset.id='';askCur=null;return}
+  if(hv.dataset.id!==i.id){hv.dataset.id=i.id;hv.innerHTML='<span class="k">Demande de course</span><b>'+esc(i.fromName||'Un ami')+' te défie</b><small>'+esc([STYLE_N[i.style]||'Course',i.circuit].filter(Boolean).join(' · '))+'</small><p class="frMsg" id="hInvM" hidden></p><div class="acts"><button class="btn yel" data-hok="1">Accepter</button><button class="btn ghost" data-hno="1">Refuser</button></div>'}
+  hv.hidden=false;
+  if(screen==='home'){$('ask').hidden=true;askCur=i;return}
   if(askCur&&askCur.id===i.id&&!$('ask').hidden)return;
-  askCur=i;$('askT').textContent=(i.fromName||'Un ami')+' t\'invite à une course';
+  askCur=i;$('askT').textContent=(i.fromName||'Un ami')+' te défie';
   $('askD').innerHTML=[['Mode',STYLE_N[i.style]||'Course'],['Circuit',i.circuit||'au choix']].map(([a,b])=>'<dt>'+a+'</dt><dd>'+esc(b)+'</dd>').join('');
   $('askM').hidden=true;$('askOk').disabled=$('askNo').disabled=false;$('ask').hidden=false;$('toast').hidden=true;try{sfx('win')}catch(e){}setTimeout(()=>$('askOk').focus(),50)}
+// course en cours avec un ami : ici (même salon) ou dans un autre salon accepté récemment
+function raceWith(uid){const s=online.state;
+  if(s&&!s.over&&s.uids&&Object.values(s.uids).includes(uid)){const my=seat!==null&&seat>=0&&s.players[seat]&&!(s.style==='solo'?s.players[seat].done:pickOf(s,seat));return{here:true,sub:'course en cours sur '+raceLabel(s)+(my?' · à toi de jouer':'')}}
+  const fresh=x=>Date.now()-(x.rep||x.at||0)<3*864e5;
+  const x=frS.sent.find(y=>y.to===uid&&y.etat==='acceptee'&&y.room&&y.room!==window.ROOM&&fresh(y))||frS.invites.find(y=>y.from===uid&&y.etat==='acceptee'&&y.room&&y.room!==window.ROOM&&fresh(y));
+  if(!x)return null;peekRoom(x.room);const ri=roomInfo[x.room];
+  return ri&&ri.over===false?{room:x.room,sub:'course en cours'+(ri.circuit?' sur '+ri.circuit:'')}:null}
+// une course d'un autre salon est-elle encore en cours ? (lu une fois, puis l'écran Amis se redessine)
+const roomInfo={};
+function peekRoom(room){if(roomInfo[room]||!window.firebase)return;roomInfo[room]={};
+  firebase.firestore().doc('salons/'+room+'/parties/courante').get().then(d=>{const x=d.exists?d.data():null;roomInfo[room]={over:!x||!!x.over,circuit:x&&CIRCUITS[x.circuit]?CIRCUITS[x.circuit].name:''};if(screen==='friends')renderFriends()}).catch(()=>{roomInfo[room]={over:true}})}
 function renderFriends(){
   if(!FR)return;
   const S=frS,dot=c=>'<i style="background:'+(COLORS[c]||COLORS.bleu).v+'"></i>',P=x=>'<div class="panel">'+x+'</div>';
   let h=frMsg?'<p class="frMsg">'+esc(frMsg)+'</p>':'';
-  if(!S.on){$('frBody').innerHTML=h+P('<h3>Joue avec tes amis</h3><p class="hint">Connecte-toi avec Google pour avoir ton code ami, inviter tes amis à une course et être prévenu quand c\'est ton tour.</p><button class="btn yel" id="frIn" style="width:100%;margin-top:12px">Se connecter avec Google</button>')+
-    P('<h3>Pas de compte Google ?</h3><p class="hint" style="margin:0">Tape le code ami de l\'autre pilote pour rejoindre sa course.</p><form class="frAdd" id="frJoin"><input id="frJoinIn" maxlength="7" placeholder="CODE" autocomplete="off" aria-label="Code ami"><button class="btn yel">Rejoindre</button></form>');return}
+  if(!S.on){$('frBody').innerHTML=h+P('<h3>Défie tes amis</h3><p class="hint">Connecte-toi avec Google pour avoir ton code, défier tes amis et être prévenu quand c\'est ton tour.</p><button class="btn yel" id="frIn" style="width:100%;margin-top:12px">Se connecter avec Google</button>')+
+    P('<h3>Pas de compte Google ?</h3><p class="hint" style="margin:0">Tape le code de l\'autre pilote pour rejoindre sa course.</p><form class="frAdd" id="frJoin"><input id="frJoinIn" maxlength="7" placeholder="CODE" autocomplete="off" aria-label="Code de ton ami"><button class="btn yel">Rejoindre</button></form>');return}
   const inv=S.invites.filter(i=>i.etat==='attente'),req=S.friends.filter(f=>f.etat==='recue'),fr=S.friends.filter(f=>f.etat==='ami'),wait=S.friends.filter(f=>f.etat==='envoyee');
-  if(inv.length)h+=P('<h3>Invitations</h3>'+inv.map(i=>'<div class="frRow"><div><b>'+esc(i.fromName||'Un ami')+' t\'invite à une course</b><small>'+esc([i.circuit,i.style==='solo'?'chacun son parcours':i.style?'coup par coup':''].filter(Boolean).join(' · '))+'</small></div><div class="frAct"><button class="btn yel" data-iok="'+esc(i.id)+'">Accepter</button><button class="btn ghost" data-ino="'+esc(i.id)+'">Refuser</button></div></div>').join(''));
-  if(req.length)h+=P('<h3>Demandes d\'ami</h3>'+req.map(f=>'<div class="frRow">'+dot(f.col)+'<div><b>'+esc(f.name||'Pilote')+'</b><small>veut être ton ami</small></div><div class="frAct"><button class="btn yel" data-fok="'+esc(f.uid)+'">Accepter</button><button class="btn ghost" data-rm="'+esc(f.uid)+'">Refuser</button></div></div>').join(''));
-  h+=P('<h3>Mes amis</h3>'+(fr.length?fr.map(f=>{const sv=S.sent.find(x=>x.to===f.uid&&(x.etat==='attente'||Date.now()-(x.at||0)<864e5));
-    const st=sv?(sv.etat==='attente'?'invitation envoyée'+(sv.circuit?' · '+sv.circuit:'')+', en attente':sv.etat==='acceptee'?'a accepté ta course':sv.etat==='refusee'?'a refusé ta dernière invitation':''):'';
-    return'<div class="frRow">'+dot(f.col)+'<div><b>'+esc(f.name||'Pilote')+'</b>'+(st?'<small>'+esc(st)+'</small>':'')+'</div><div class="frAct">'+
-      (sv&&sv.etat==='acceptee'&&sv.room?'<button class="btn yel" data-room="'+esc(sv.room)+'">Aller à la course</button>':'<button class="btn yel" data-inv="'+esc(f.uid)+'">Inviter à une course</button>')+
-      (sv&&sv.etat==='attente'?'<button class="link" data-cancel="'+esc(sv.id)+'">Annuler</button>':'')+
-      '<button class="link" data-rm="'+esc(f.uid)+'">'+(frRm===f.uid?'Sûr ? Retirer':'Retirer')+'</button></div></div>'}).join(''):'<p class="hint">Pas encore d\'ami. Donne ton code ami ci-dessous à l\'autre pilote : il le tape dans ses Amis.</p>')+
-    wait.map(f=>'<div class="frRow">'+dot(f.col)+'<div><b>'+esc(f.name||'Pilote')+'</b><small>demande envoyée, en attente</small></div><button class="link" data-rm="'+esc(f.uid)+'">Annuler</button></div>').join(''));
-  h+=P('<h3>Ajouter un ami</h3><p class="hint" style="margin:0">Ton code ami</p><p class="frCode">'+esc(S.code)+'</p><button class="btn ghost" id="frShare" style="width:100%">📨 Envoyer mon code ami</button>'+
-    '<form class="frAdd" id="frAdd"><input id="frCodeIn" maxlength="7" placeholder="CODE" autocomplete="off" aria-label="Code ami"><button class="btn yel">Ajouter</button></form>');
+  if(inv.length)h+=P('<h3>Défis reçus</h3>'+inv.map(i=>'<div class="frRow"><div><b>'+esc(i.fromName||'Un ami')+' te défie</b><small>'+esc([STYLE_N[i.style],i.circuit].filter(Boolean).join(' · '))+'</small></div><div class="frAct"><button class="btn yel" data-iok="'+esc(i.id)+'">Accepter</button><button class="btn ghost" data-ino="'+esc(i.id)+'">Refuser</button></div></div>').join(''));
+  h+=P('<h3>Ton code</h3><div class="frCodeRow"><p class="frCode">'+esc(S.code)+'</p><button class="btn ghost" id="frShare">Partager</button></div><p class="hint" style="margin:0">Le seul code à donner. Ton ami le tape dans «&nbsp;Ajouter un ami&nbsp;».</p>');
+  const row=(f,sub,act)=>'<div class="frRow">'+dot(f.col)+'<div><b>'+esc(f.name||'Pilote')+'</b>'+(sub?'<small>'+esc(sub)+'</small>':'')+'</div><div class="frAct">'+act+'</div></div>';
+  const rows=req.map(f=>row(f,'veut être ton ami','<button class="btn yel" data-fok="'+esc(f.uid)+'">Accepter</button><button class="link" data-rm="'+esc(f.uid)+'">Refuser</button>')).join('')+
+    fr.map(f=>{const g=raceWith(f.uid),sv=S.sent.find(x=>x.to===f.uid&&x.etat==='attente'),rf=S.sent.find(x=>x.to===f.uid&&x.etat==='refusee'&&Date.now()-(x.rep||x.at||0)<864e5);
+      const sub=g?g.sub:sv?'défi envoyé'+(sv.circuit?' · '+sv.circuit:'')+', en attente':rf?'a refusé ton dernier défi':'';
+      const act=g?'<button class="btn yel" data-cont="'+esc(f.uid)+'">Continuer</button>':sv?'<button class="link" data-cancel="'+esc(sv.id)+'">Annuler le défi</button>':'<button class="btn yel" data-inv="'+esc(f.uid)+'">Défier</button>';
+      return row(f,sub,act+'<button class="link" data-rm="'+esc(f.uid)+'">'+(frRm===f.uid?'Sûr ? Retirer':'Retirer')+'</button>')}).join('')+
+    wait.map(f=>row(f,'demande envoyée, en attente','<button class="link" data-rm="'+esc(f.uid)+'">Annuler</button>')).join('');
+  h+=P('<h3>Mes amis</h3>'+(rows||'<p class="hint">Pas encore d\'ami. Donne ton code ci-dessus, ou tape celui de ton ami ci-dessous.</p>'));
+  h+=P('<h3>Ajouter un ami</h3><form class="frAdd" id="frAdd"><input id="frCodeIn" maxlength="7" placeholder="CODE DE TON AMI" autocomplete="off" aria-label="Code de ton ami"><button class="btn yel">Ajouter</button></form>');
   h+=P('<h3>Notifications</h3><p class="hint" id="frPushT">…</p><button class="btn ghost" id="frPush" style="width:100%;margin-top:10px" hidden></button>');
   $('frBody').innerHTML=h;
   FR.push.state().then(p=>{frPush=p;if(screen!=='friends'||!$('frPushT'))return;
-    $('frPushT').textContent={on:'Activées sur ce téléphone : invitation, demande d\'ami, « à toi de jouer » et messages arrivent même jeu fermé.',off:'Pour être prévenu même quand le jeu est fermé : invitation, demande d\'ami, « à toi de jouer ».',
+    $('frPushT').textContent={on:'Activées sur ce téléphone : défis, demandes d\'ami, « à toi de jouer » et messages arrivent même jeu fermé.',off:'Pour être prévenu même quand le jeu est fermé : défis, demandes d\'ami, « à toi de jouer ».',
       denied:frErr({code:'denied'}),'ios-install':frErr({code:'ios-install'}),unsupported:window.NOTIFIER_URL?frErr({code:'unsupported'}):'Les notifications push arrivent bientôt. En attendant, les alertes s\'affichent quand le jeu est ouvert.'}[p];
     const b=$('frPush');b.hidden=!(p==='on'||p==='off');b.textContent=p==='on'?'Couper les notifications sur ce téléphone':'🔔 Activer les notifications';b.className=p==='on'?'btn ghost':'btn yel'});
 }
@@ -1767,7 +1787,13 @@ if(FR){
     if(d.rm){const f=S.friends.find(x=>x.uid===d.rm);if(f&&f.etat==='ami'&&frRm!==d.rm){frRm=d.rm;renderFriends();return}frRm='';frAct(FR.remove(d.rm).then(()=>''));return}
     if(d.cancel){const x=S.sent.find(y=>y.id===d.cancel);if(x)frAct(FR.cancel(x).then(()=>'Invitation annulée.'));return}
     if(d.room){goRoom(d.room,'join');return}
-    if(d.inv){const f=S.friends.find(x=>x.uid===d.inv);if(!f)return;frAct(inviteFriend(f).then(same=>same?'Invitation envoyée à '+(f.name||'ton ami')+' pour la course en cours.':''))}});
+    if(d.cont){const g=raceWith(d.cont);if(!g)return;if(g.here)openMode('online');else goRoom(g.room,'');return}
+    if(d.inv){const f=S.friends.find(x=>x.uid===d.inv);if(!f)return;frAct(inviteFriend(f).then(same=>same?'Défi envoyé à '+(f.name||'ton ami')+' pour la course en cours.':''))}});
+  $('gShare').onclick=()=>show('friends');
+  $('hInv').addEventListener('click',e=>{const b=e.target.closest('button');const i=askCur;if(!b||!i)return;const m=$('hInvM');
+    $('hInv').querySelectorAll('button').forEach(x=>x.disabled=true);const fail=er=>{$('hInv').querySelectorAll('button').forEach(x=>x.disabled=false);m.textContent=frErr(er);m.hidden=false};
+    if(b.dataset.hok)FR.answer(i,true).then(()=>goRoom(i.room,'join')).catch(fail);
+    else if(b.dataset.hno){askSkip.add(i.id);FR.answer(i,false).then(()=>askNext()).catch(fail)}});
   const askBusy=v=>{$('askOk').disabled=$('askNo').disabled=v};
   $('askOk').onclick=()=>{const i=askCur;if(!i)return;askBusy(true);FR.answer(i,true).then(()=>goRoom(i.room,'join')).catch(er=>{askBusy(false);$('askM').textContent=frErr(er);$('askM').hidden=false})};
   $('askNo').onclick=()=>{const i=askCur;if(!i)return;askBusy(true);askSkip.add(i.id);FR.answer(i,false).then(()=>{$('ask').hidden=true;askCur=null;askNext()}).catch(er=>{askBusy(false);$('askM').textContent=frErr(er);$('askM').hidden=false})};
@@ -1831,13 +1857,14 @@ function render(){
     const myTurn=so&&!so.over&&seat!==null&&seat>=0&&so.players[seat]&&(so.style==='solo'?!so.players[seat].done:!pickOf(so,seat));
     $('hOnlineS').textContent=!online.loaded?'connexion…':myTurn&&so.round>0?'à toi de jouer · tour '+(so.round+(so.style==='solo'?0:1)):inProgress(so)?'reprendre · tour '+so.round:'chacun sur son téléphone';
     $('hFriends').hidden=!FR;if(FR){const n=frCount(),na=frS.friends.filter(f=>f.etat==='ami').length;
-      $('hFriendsS').innerHTML=n?'<span class="nb">'+n+'</span> à voir':!frS.on?'connecte-toi pour jouer avec tes amis':na?na+' ami'+(na>1?'s':''):'ajoute un ami avec ton code ami'}
+      const nm=frS.friends.filter(f=>f.etat==='ami').map(f=>f.name||'Pilote');
+      $('hFriendsS').innerHTML=n?'<span class="nb">'+n+'</span> à voir':!frS.on?'connecte-toi pour défier tes amis':na?esc(nm.slice(0,2).join(', ')+(na>2?'…':''))+' · défier':'ajoute un ami avec son code'}
     $('hLocalS').textContent=inProgress(sl)?'reprendre · tour '+sl.round:'à deux, on se passe le téléphone';
     const tg=k=>stt&&stt.trial&&stt.trial.k===k&&inProgress(stt)?'reprendre · coup '+movesOf(stt.players[0]):'';
     $('hGhostS').textContent=tg('ghost')||'bats ton record, avec ton fantôme';
     $('hCompS').textContent=tg('comp')||(mc.b?MED_ORDER.filter(k=>mc[k]).map(k=>MED[k].e+' '+mc[k]).join(' '):'médailles contre les pilotes IA');
     $('hPlayS').textContent=[so,sl,stt].some(inProgress)?'une course à reprendre':'en ligne, à deux, contre la montre';
-    $('hNote').textContent=db?'Pour jouer à distance, touche « Inviter un ami ».':'Le jeu en ligne n\'est pas encore branché : jouez à deux sur cet écran.';
+    $('hNote').textContent=db?'Pour jouer à distance, défie un ami depuis Amis.':'Le jeu en ligne n\'est pas encore branché : jouez à deux sur cet écran.';
     return;
   }
   if(screen==='setup'){renderSetup();return}
@@ -1888,7 +1915,7 @@ function render(){
   const os=mode==='online'&&!archived?openSeat(st):-1;
   if(os>=0&&online.loaded){if(seat===null||seat===os){big='Bienvenue !';small=names[1-os]+' t\'invite à une course. Écris ton prénom pour prendre le volant.';col='var(--acc)'}
     else{const sv=st.inv&&frS.sent.find(x=>x.room===window.ROOM&&x.to===st.inv.uid);
-      small=(st.round===0&&ch>=0?'Premier coup : un carreau dans la direction de ton choix. ':'')+(st.inv?(sv&&sv.etat==='refusee'?st.inv.name+' a refusé l\'invitation pour cette fois.':sv&&sv.etat==='acceptee'?st.inv.name+' a accepté : il arrive !':st.inv.name+' a reçu ton invitation : on attend qu\'il accepte.'):'L\'autre pilote n\'a pas encore rejoint : touche « Inviter un ami ».')}}
+      small=(st.round===0&&ch>=0?'Premier coup : un carreau dans la direction de ton choix. ':'')+(st.inv?(sv&&sv.etat==='refusee'?st.inv.name+' a refusé l\'invitation pour cette fois.':sv&&sv.etat==='acceptee'?st.inv.name+' a accepté : il arrive !':st.inv.name+' a reçu ton invitation : on attend qu\'il accepte.'):'L\'autre pilote n\'a pas encore rejoint : touche « Défier un ami ».')}}
   if(TR&&ch>=0){const M=MEDALS[st.circuit],n=movesOf(st.players[0]);big=names[0]+', à toi !';
     small=(n===0?'Premier coup : un carreau dans la direction de ton choix. ':'')+(TR.k==='comp'?(M?'Objectifs : '+MED_ORDER.map(k=>MED[k].e+' '+fr2(M[k].sc)).join(' · ')+' coups. Les IA roulent en secret.':''):TR.none?'Premier essai : ce parcours deviendra ton fantôme.':'Ton fantôme (record '+fr2(TR.rec)+') roule avec toi, en transparent.')}
   if(staleTrack(st))small='⚠️ Ce circuit a été redessiné depuis le début de cette course : les traces ne tombent plus sur la nouvelle piste. Lance une nouvelle course. '+small;
@@ -1903,7 +1930,7 @@ function render(){
   $('changeSeat').hidden=!(mode==='online'&&seat!==null&&!archived);
   $('endActs').hidden=!st.over;$('eNew').textContent=TR?'Rejouer':'Nouvelle course';$('eMenu').textContent=archived?'Mes courses':'Menu';
   $('ana').hidden=!st.over;if(st.over)anaUI(st);
-  $('gShare').hidden=!(mode==='online'&&window.FIREBASE_CONFIG&&!archived);$('gShare').classList.toggle('ghost',st.round>0&&os<0);
+  $('gShare').hidden=!(mode==='online'&&window.FRIENDS&&!archived);$('gShare').classList.toggle('ghost',st.round>0&&os<0);
   $('play').hidden=ch<0;
   if(ch>=0){
     const p=st.players[ch];
@@ -2224,72 +2251,8 @@ window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.ho
 </script>
 
 <script>
-// Inviter un ami : un seul code par pilote (le code ami). Avec Google : liste d'amis et invitation dans le jeu ; sans Google : le code ami de l'autre mène à sa course
-(function(){
-  const $=id=>document.getElementById(id);
-  const css=document.createElement('style');css.textContent=`
-#inv{position:fixed;inset:0;z-index:90;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px}
-#inv[hidden]{display:none}
-#inv .card{background:var(--pan);color:var(--tx);border:1px solid var(--ln);border-radius:20px;padding:20px 18px 14px;width:100%;max-width:380px;max-height:calc(100vh - 32px);overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.45)}
-#inv h2{margin:0 0 10px;font:400 26px "Racing Sans One",sans-serif;text-align:center}
-#inv h3{margin:16px 0 4px;font-size:15px;color:var(--tx2);text-transform:uppercase;letter-spacing:.06em}
-#inv p{margin:0 0 10px;color:var(--tx2);font-size:14px;line-height:1.4}
-#inv .row{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--ln)}#inv .row:first-child{border-top:0}
-#inv .row .dot{width:14px;height:14px;border-radius:50%;flex:none}#inv .row div{flex:1;min-width:0}#inv .row small{display:block;color:var(--tx2);font-size:13px;font-weight:600}
-#inv .row .btn{padding:9px 14px;font-size:15px}
-#inv .rcode{font:400 32px/1 "Racing Sans One",sans-serif;letter-spacing:.14em;color:var(--acc);margin:4px 0 8px}
-#inv form{display:flex;gap:8px}#inv form input{flex:1;min-width:0;text-transform:uppercase;letter-spacing:.12em;font:800 18px Nunito,sans-serif}
-#inv .msg{color:var(--acc);font-weight:700;margin:8px 0 0}
-#inv .btn.w{width:100%;display:block;margin-top:8px}#inv .btn small{display:block;font-weight:600;font-size:12px;opacity:.85;margin-top:2px}
-#inv .x{display:block;margin:12px auto 0;background:none;border:0;color:var(--tx2);font:700 14px Nunito,sans-serif;cursor:pointer;text-decoration:underline}`;
-  document.head.appendChild(css);
-  const box=document.createElement('div');box.id='inv';box.hidden=true;box.setAttribute('role','dialog');box.setAttribute('aria-modal','true');box.setAttribute('aria-labelledby','invT');
-  box.innerHTML='<div class="card"><h2 id="invT">Inviter un ami</h2><div id="invFr"></div><p class="msg" id="invMsg" hidden></p>'+
-    '<button class="btn ghost w" id="invNew">🔄 Nouvelle course<small id="invNewS">repartir d\'une course toute neuve</small></button>'+
-    '<button class="x" id="invX">Fermer</button></div>';
-  document.body.appendChild(box);
-  let armed=false;
-  const say=t=>{const m=$('invMsg');m.textContent=t||'';m.hidden=!t};
-  const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
-  const COL=c=>{try{return colV(c)}catch(e){return'#888'}};
-  const codeForm=(id,lab,btn)=>'<form id="'+id+'"><input id="'+id+'In" maxlength="7" placeholder="CODE" autocomplete="off" aria-label="'+lab+'"><button class="btn yel">'+btn+'</button></form>';
-  function friends(){const el=$('invFr');
-    if(!window.FRIENDS){el.innerHTML='';return}
-    const S=frState();
-    if(!S.on){el.innerHTML='<p>Connecte-toi avec Google pour avoir ton code ami et inviter tes amis directement dans le jeu.</p><button class="btn yel w" id="invIn2">Se connecter avec Google</button>'+
-      '<h3>Pas de compte Google ?</h3><p>Tape le code ami de l\'autre pilote pour rejoindre sa course.</p>'+codeForm('invJoin','Code ami','Rejoindre');return}
-    const fr=S.friends.filter(f=>f.etat==='ami');
-    el.innerHTML=(fr.length?fr.map(f=>{const sv=S.sent.find(x=>x.to===f.uid&&x.room===window.ROOM);
-      const st=sv?{attente:'invitation envoyée, en attente',acceptee:'dans cette course avec toi',refusee:'a refusé cette fois'}[sv.etat]||'':'';
-      return'<div class="row"><span class="dot" style="background:'+COL(f.col)+'"></span><div><b>'+esc(f.name||'Pilote')+'</b>'+(st?'<small>'+esc(st)+'</small>':'')+'</div>'+
-        (sv&&sv.etat==='attente'?'':'<button class="btn '+(sv&&sv.etat==='acceptee'?'ghost':'yel')+'" data-inv="'+esc(f.uid)+'">'+(sv&&sv.etat==='acceptee'?'Nouvelle course':'Inviter')+'</button>')+'</div>'}).join('')
-      :'<p>Pas encore d\'ami. Échangez vos codes ami ci-dessous, puis invite-le ici.</p>')+
-      '<h3>Ton code ami</h3><p class="rcode">'+esc(S.code)+'</p><p>Sur son téléphone, l\'autre pilote le tape dans « Ajouter un ami ».</p>'+
-      '<h3>Ajouter un ami</h3>'+codeForm('invAdd','Code ami','Ajouter');
-  }
-  const open=()=>{armed=false;$('invNewS').textContent='repartir d\'une course toute neuve';say('');friends();box.hidden=false;
-    const b=box.querySelector('[data-inv],#invIn2,input');if(b)b.focus()};
-  const close=()=>{box.hidden=true};
-  window.openInvite=open;
-  $('invX').onclick=close;box.addEventListener('click',e=>{if(e.target===box)close()});
-  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!box.hidden)close()});
-  $('invFr').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
-    if(b.id==='invIn2'){ACC.signIn().catch(()=>say('La connexion Google n\'a pas abouti.'));return}
-    const f=(frState().friends||[]).find(x=>x.uid===b.dataset.inv);if(!f)return;b.disabled=true;
-    inviteFriend(f).then(same=>{if(same){say('Invitation envoyée à '+(f.name||'ton ami')+'. Il reçoit la demande dans le jeu et sur son téléphone.');friends()}})
-      .catch(()=>{b.disabled=false;say('L\'invitation n\'est pas partie. Réessaie dans un instant.')})});
-  if(window.FRIENDS)window.FRIENDS.onChange(()=>{if(!box.hidden&&!box.contains(document.activeElement&&document.activeElement.tagName==='INPUT'?document.activeElement:null))setTimeout(friends,0)});
-  $('invFr').addEventListener('submit',e=>{e.preventDefault();const f=e.target,v=(f.querySelector('input')||{}).value||'';
-    if(f.id==='invJoin'){say('Recherche du pilote…');joinByCode(v).then(m=>say(m)).catch(er=>say(frErrMsg(er)));return}
-    if(f.id==='invAdd'){say('');window.FRIENDS.add(v,myName(),myCol()).then(r=>{say(r.etat==='ami'?'Vous êtes amis avec '+r.name+' ! Tu peux l\'inviter ci-dessus.':'Demande envoyée à '+r.name+'. Dès qu\'il accepte, il apparaît ici.');friends()}).catch(er=>say(frErrMsg(er)))}});
-  $('invNew').onclick=()=>{
-    if(!armed){armed=true;$('invNewS').textContent='la course actuelle sera laissée de côté · touche encore pour confirmer';return}
-    goRoom(window.newRoomCode?window.newRoomCode():Math.random().toString(36).slice(2,8),'')};
-  const b=$('hShare'),g=$('gShare');
-  if(window.FIREBASE_CONFIG&&b){b.hidden=false;b.onclick=open;const s=$('hShareS');if(s)s.textContent='depuis ta liste d\'amis'}
-  if(window.FIREBASE_CONFIG&&g){g.onclick=open}
-  if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
-})();
+// installation sur l'écran d'accueil et notifications push
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
 </body>
 </html>
