@@ -37,6 +37,8 @@
   --paper:#ffffff;--ink:#1d2433;--soft:#5b6577;--grid:#d7e6f6;--grid2:#aecbea;--hatch:#c9ced8}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
+*{-webkit-tap-highlight-color:transparent}
+button,a,.card{touch-action:manipulation}
 html,body{margin:0;background:var(--bg)}
 body{color:var(--tx);font:16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip}
 button{font:inherit;color:inherit}
@@ -108,6 +110,7 @@ button{font:inherit;color:inherit}
 h3{font:400 22px/1 "Racing Sans One",sans-serif;margin:0 0 10px;color:var(--tx)}
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:14px}
 .card{border:2px solid var(--ln);background:var(--pan);border-radius:14px;padding:0;overflow:hidden;cursor:pointer;text-align:left;display:grid;position:relative}
+.cards .card{content-visibility:auto;contain-intrinsic-size:auto 240px}
 .card svg{display:block;width:100%;height:auto;aspect-ratio:3/2;background:#333}
 .card div{padding:10px 14px 12px;display:grid;gap:2px}
 .card b{font:400 22px/1.1 "Racing Sans One",sans-serif}
@@ -1258,6 +1261,16 @@ function corners(c){if(c.corn)return c.corn;const n=c.pts.length,o=[];
   return c.corn=o}
 
 // Le décor complet d'un circuit (sol, piste, pièges, décors, tunnels), réutilisé par le plateau, l'accueil et les aperçus
+function cardsBuild(ids,gp){let html='',cat='';
+  ids.forEach((id,n)=>{const c=CIRCUITS[id],th=c.theme,sc=cardScene(id);
+    if(!gp&&c.cat!==cat){cat=c.cat;html+='<p class="grp">'+(cat==='f1'?'Circuits de F1':cat==='perso'?'Dessinés par Mathieu':'Nos circuits')+'</p>'}
+    const info=[c.info||'',c.haz.length?c.haz.length+' piège'+(c.haz.length>1?'s':''):'sans piège',c.tunnels?'tunnel'+(c.tunnels.length>1?'s':''):'',c.ravine?'ravin':'',THEMES[th].name].filter(Boolean).join(' · ');
+    html+='<button class="card" data-c="'+id+'" aria-pressed="'+!!gp+'"'+(gp?' tabindex="-1"':'')+'><svg viewBox="0 0 '+c.W+' '+c.H+'" preserveAspectRatio="xMidYMid slice"><defs>'+sc.defs+'</defs>'+sc.base+sc.tun+'</svg>'+(gp?'<i>'+(n+1)+'</i>':'')+'<span class="cx" style="display:contents"></span><span class="lvl">'+LEVEL[id]+'</span><div><b>'+c.name+'</b><span>'+info+'</span></div></button>'});
+  // les dessins des circuits ne sont refaits que si la liste change (sinon un clic prenait 2 s sur téléphone)
+  if(cardsH!==html){$('cards').innerHTML=html;cardsH=html}}
+let cardsH='';const CARD_SC={};function cardScene(id){return CARD_SC[id]||(CARD_SC[id]=scene(CIRCUITS[id],CIRCUITS[id].theme,true,'k'+id,false))}
+// dessins des cartes préparés en douce après le chargement, pour que l'écran des circuits s'ouvre vite
+setTimeout(()=>{const L=Object.keys(CIRCUITS),idle=window.requestIdleCallback||(f=>setTimeout(f,30));const one=()=>{const id=L.shift();if(!id){if(!cardsH&&screen!=='setup')try{cardsBuild(Object.keys(CIRCUITS),false)}catch(e){}return}try{cardScene(id)}catch(e){}idle(one)};idle(one)},1500);
 function scene(c,th,car,pf,grid){
   const W=c.W,H=c.H,w=c.pts[0][2]??c.w,T=THEMES[th],dec=decor(c,th);
   const d='M'+c.pts.map(p=>p[0]+' '+p[1]).join('L')+'Z';
@@ -1507,13 +1520,10 @@ function renderSetup(){
   $('gpSetBox').hidden=!gp;
   $('gpSets').innerHTML=Object.entries(GP_SETS).map(([k,v])=>'<button class="chip" data-g="'+k+'" aria-pressed="'+(setupSel.gpSet===k)+'">'+v.name+'</button>').join('');
   $('cardsH').textContent=gp?'Les '+ids.length+' étapes':'Circuit';
-  let html='',cat='';
-  ids.forEach((id,n)=>{const c=CIRCUITS[id],th=c.theme,sc=scene(c,th,true,'k'+id,false);
-    if(!gp&&c.cat!==cat){cat=c.cat;html+='<p class="grp">'+(cat==='f1'?'Circuits de F1':cat==='perso'?'Dessinés par Mathieu':'Nos circuits')+'</p>'}
-    const info=[c.info||'',c.haz.length?c.haz.length+' piège'+(c.haz.length>1?'s':''):'sans piège',c.tunnels?'tunnel'+(c.tunnels.length>1?'s':''):'',c.ravine?'ravin':'',THEMES[th].name].filter(Boolean).join(' · ');
-    const tp=tri?getProfile(setupSel.drivers[0].name):null,tr=tp&&tp.trials&&tp.trials[id];
-    html+='<button class="card" data-c="'+id+'" aria-pressed="'+(gp||setupSel.circuit===id)+'"'+(gp?' tabindex="-1"':'')+'><svg viewBox="0 0 '+c.W+' '+c.H+'" preserveAspectRatio="xMidYMid slice"><defs>'+sc.defs+'</defs>'+sc.base+sc.tun+'</svg>'+(gp?'<i>'+(n+1)+'</i>':'')+(setupMode==='comp'?medalStrip(tp,id):setupMode==='ghost'&&tr&&tr.best!=null?'<span class="rec">⏱ '+fr2(tr.best)+'</span>':'')+'<span class="lvl">'+LEVEL[id]+'</span><div><b>'+c.name+'</b><span>'+info+'</span></div></button>'});
-  $('cards').innerHTML=html;
+  cardsBuild(ids,gp);
+  {const tp=tri?getProfile(setupSel.drivers[0].name):null;
+   $('cards').querySelectorAll('.card').forEach(b=>{const id=b.dataset.c,tr=tp&&tp.trials&&tp.trials[id],x=setupMode==='comp'?medalStrip(tp,id):setupMode==='ghost'&&tr&&tr.best!=null?'<span class="rec">⏱ '+fr2(tr.best)+'</span>':'',e=b.querySelector('.cx');if(e&&e.innerHTML!==x)e.innerHTML=x})}
+  if(!gp)$('cards').querySelectorAll('.card').forEach(b=>b.setAttribute('aria-pressed',String(setupSel.circuit===b.dataset.c)));
   $('themes').innerHTML=[['','Selon le circuit','conic-gradient(#5fae4e 0 25%,#bdb6a8 0 50%,#e6c184 0 75%,#a67b4f 0)']].concat(Object.entries(THEMES).map(([k,v])=>[k,v.name,v.ground])).map(([k,n,bg])=>'<button class="chip" data-t="'+k+'" aria-pressed="'+(setupSel.theme===k)+'"><i style="background:'+bg+'"></i>'+n+'</button>').join('');
   $('styles').innerHTML=[['simul','Coup par coup','Les deux pilotes choisissent chaque coup en même temps, et on découvre les deux traits ensemble.'],
     ['solo','Chacun son parcours',setupMode==='online'?'Chacun fait toute sa course à son rythme, sans voir l\'autre. Le résultat s\'affiche quand les deux ont fini.':'Le premier fait toute sa course, puis passe le téléphone. Le résultat et le replay s\'affichent à la fin.']]
