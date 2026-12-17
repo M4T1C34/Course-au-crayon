@@ -7,7 +7,7 @@
   window.newRoomCode=()=>{let s='';try{for(const x of crypto.getRandomValues(new Uint8Array(5)))s+=AB[x%32]}catch(e){for(let i=0;i<5;i++)s+=AB[Math.floor(Math.random()*32)]}return s};
   let room=(location.hash||'').replace('#','').replace(/[^a-zA-Z0-9-]/g,'');
   let saved=null;try{saved=localStorage.getItem('cac-room')}catch(e){}
-  if(room&&room!==saved){try{localStorage.setItem('cac-seat','')}catch(e){}}
+  if(room){window.ROOM_FROM_LINK=true;if(room!==saved){try{localStorage.setItem('cac-seat','')}catch(e){}}}
   if(!room)room=saved||window.newRoomCode();
   try{localStorage.setItem('cac-room',room)}catch(e){}
   if(location.hash){try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}}
